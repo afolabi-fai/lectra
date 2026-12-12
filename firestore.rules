@@ -91,6 +91,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if isAdmin();
       allow create: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(
@@ -105,12 +106,14 @@ service cloud.firestore {
         && request.resource.data.email is string
         && request.resource.data.role in ['lecturer', 'courseRep']
         && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
 
     match /students/{studentId} {
       allow get: if signedIn();
       allow list: if false;
+      allow read: if isAdmin();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'fullName', 'matric', 'descriptor', 'createdAt'
@@ -126,7 +129,8 @@ service cloud.firestore {
         && request.resource.data.descriptor is list
         && request.resource.data.descriptor.size() == 128
         && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
 
     match /{path=**}/sessions/{sessionId} {
@@ -134,6 +138,7 @@ service cloud.firestore {
     }
 
     match /sessions/{sessionId} {
+      allow read, write: if isAdmin();
       allow read: if isAdmin()
         || (signedIn() && resource.data.ownerUid == request.auth.uid)
         || (resource.data.expiresAt is timestamp
@@ -184,6 +189,7 @@ service cloud.firestore {
       allow delete: if isAdmin() || ownsSession(sessionId);
 
       match /delegateTokens/{token} {
+        allow read, write: if isAdmin();
         allow get: if isAdmin()
           || ownsSession(sessionId)
           || validDelegateToken(sessionId, token);
@@ -206,6 +212,7 @@ service cloud.firestore {
       }
 
       match /delegateActions/{actionId} {
+        allow read, write: if isAdmin();
         allow read: if false;
         allow create, update: if actionId == 'current'
           && request.resource.data.keys().hasAll([
@@ -232,6 +239,7 @@ service cloud.firestore {
       }
 
       match /attendees/{attendeeId} {
+        allow read, write: if isAdmin();
         allow read: if canReadSession(sessionId);
         allow create: if acceptsAttendance(sessionId)
           && request.resource.data.keys().hasOnly([
@@ -256,6 +264,7 @@ service cloud.firestore {
       }
 
       match /lateRequests/{requestId} {
+        allow read, write: if isAdmin();
         allow read: if canReadSession(sessionId);
         allow create: if signedIn()
           && exists(/databases/$(database)/documents/sessions/$(sessionId))
@@ -327,7 +336,25 @@ service cloud.firestore {
     }
 
     match /invites/{inviteId} {
-      allow read, create, delete: if false;
+      allow read: if isAdmin();
+      allow get: if inviteId.matches('^[A-Za-z0-9_-]{20,128}$')
+        && resource.data.used == false
+        && resource.data.expiresAt is timestamp
+        && request.time < resource.data.expiresAt;
+      allow create: if isAdmin()
+        && inviteId.matches('^[A-Za-z0-9_-]{20,128}$')
+        && request.resource.data.keys().hasOnly([
+          'email', 'invitedBy', 'createdAt', 'expiresAt', 'used'
+        ])
+        && request.resource.data.keys().hasAll([
+          'email', 'invitedBy', 'createdAt', 'expiresAt', 'used'
+        ])
+        && request.resource.data.email is string
+        && request.resource.data.invitedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.used == false;
+      allow delete: if isAdmin();
       allow update: if signedIn()
         && resource.data.used == false
         && resource.data.expiresAt is timestamp

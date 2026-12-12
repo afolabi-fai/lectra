@@ -399,9 +399,17 @@ async function loadSession(sessionId, token = null) {
       return false;
     }
     const data = sessionSnapshot.data();
-    if (!hasValidDelegateToken && (!currentUser || data.ownerUid !== currentUser.uid)) {
-      displayAccessError("You must be the session owner or use its course rep delegate link.");
-      return false;
+    if (!hasValidDelegateToken) {
+      if (!currentUser) {
+        displayAccessError("You must be the session owner, an administrator, or use its course rep delegate link.");
+        return false;
+      }
+      const isOwner = data.ownerUid === currentUser.uid;
+      const adminSnapshot = isOwner ? null : await getDoc(doc(db, "admins", currentUser.uid));
+      if (!isOwner && !adminSnapshot?.exists()) {
+        displayAccessError("You must be the session owner, an administrator, or use its course rep delegate link.");
+        return false;
+      }
     }
     isDelegate = hasValidDelegateToken;
     activeDelegateToken = hasValidDelegateToken ? token : null;
