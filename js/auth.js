@@ -3,10 +3,12 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   doc,
+  getDoc,
   serverTimestamp,
   setDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -19,11 +21,19 @@ const elements = {
   loginForm: document.querySelector("#login-form"),
   signupForm: document.querySelector("#signup-form"),
   loginButton: document.querySelector("#login-submit-button"),
+  loginEmail: document.querySelector("#login-email"),
+  resetButton: document.querySelector("#forgot-password-button"),
   signupButton: document.querySelector("#signup-submit-button"),
+  timeoutNotice: document.querySelector("#timeout-notice"),
   message: document.querySelector("#auth-message")
 };
 
 let signupInProgress = false;
+let routingUid = null;
+let routingPromise = null;
+const timeoutRequested = new URLSearchParams(window.location.search).get("reason") === "timeout";
+
+if (timeoutRequested) elements.timeoutNotice.classList.remove("hidden");
 
 function setMessage(message, kind = "neutral") {
   elements.message.textContent = message;
@@ -68,16 +78,62 @@ async function handleLogin(event) {
   elements.loginButton.disabled = true;
   setMessage("Signing in…");
   try {
-    await signInWithEmailAndPassword(
+    const credential = await signInWithEmailAndPassword(
       auth,
       String(values.get("email") || "").trim(),
       String(values.get("password") || "")
     );
-    window.location.assign("./dashboard.html");
+    await routeAuthenticatedUser(credential.user);
   } catch (error) {
     setMessage(errorMessage(error), "error");
     elements.loginButton.disabled = false;
   }
+}
+
+async function handlePasswordReset() {
+  const email = elements.loginEmail.value.trim();
+  if (!email) {
+    setMessage("Enter your email address above to reset your password.", "error");
+    elements.loginEmail.focus();
+    return;
+  }
+  elements.loginEmail.value = email;
+  if (!elements.loginEmail.checkValidity()) {
+    setMessage("Enter a valid email address to reset your password.", "error");
+    elements.loginEmail.focus();
+    return;
+  }
+
+  elements.resetButton.disabled = true;
+  setMessage("Sending password reset email…");
+  try {
+    await sendPasswordResetEmail(auth, email);
+    setMessage(`Password reset email sent to ${email}. Check your inbox.`, "success");
+  } catch (error) {
+    setMessage(errorMessage(error), "error");
+  } finally {
+    elements.resetButton.disabled = false;
+  }
+}
+
+function routeAuthenticatedUser(user) {
+  if (routingUid === user.uid && routingPromise) return routingPromise;
+  routingUid = user.uid;
+  routingPromise = (async () => {
+    try {
+      const adminSnapshot = await getDoc(doc(db, "admins", user.uid));
+      if (auth.currentUser?.uid !== user.uid) return;
+      window.location.replace(adminSnapshot.exists() ? "./admin.html" : "./dashboard.html");
+    } catch (error) {
+      if (auth.currentUser?.uid !== user.uid) return;
+      setMessage(`Could not check your account access: ${errorMessage(error)}`, "error");
+      elements.loginButton.disabled = false;
+    } finally {
+      routingUid = null;
+      routingPromise = null;
+    }
+  })();
+  return routingPromise;
 }
 
 async function handleSignup(event) {
@@ -124,10 +180,17 @@ async function handleSignup(event) {
 elements.loginTab.addEventListener("click", () => showMode("login"));
 elements.signupTab.addEventListener("click", () => showMode("signup"));
 elements.loginForm.addEventListener("submit", handleLogin);
+elements.resetButton.addEventListener("click", handlePasswordReset);
 elements.signupForm.addEventListener("submit", handleSignup);
 
 onAuthStateChanged(auth, (user) => {
-  if (user && !signupInProgress) window.location.replace("./dashboard.html");
+  if (user && !user.isAnonymous && !signupInProgress && !timeoutRequested) {
+    routeAuthenticatedUser(user);
+  }
+  if (!user) {
+    routingUid = null;
+    routingPromise = null;
+  }
 }, (error) => {
   setMessage(`Could not read sign-in state: ${errorMessage(error)}`, "error");
 });

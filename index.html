@@ -33,6 +33,7 @@
           <p class="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-indigo-300">Lectra workspace</p>
           <h2 id="auth-title" class="text-3xl font-semibold tracking-tight">Welcome back</h2>
           <p id="auth-description" class="mt-2 text-sm leading-6 text-slate-400">Sign in to manage your course attendance.</p>
+          <p id="timeout-notice" class="mt-4 hidden rounded-xl border border-amber-900/50 bg-amber-950/20 px-4 py-3 text-sm leading-6 text-amber-200" role="status">Your session closed after 20 minutes of inactivity. Please sign in again.</p>
 
           <div class="mt-7 grid grid-cols-2 rounded-xl border border-slate-800 bg-slate-950/60 p-1" role="tablist" aria-label="Account access">
             <button id="show-login-button" type="button" role="tab" aria-selected="true" class="rounded-lg bg-indigo-500 px-3 py-2.5 text-sm font-semibold text-white">Sign in</button>
@@ -46,6 +47,9 @@
             <label for="login-password" class="block text-sm font-medium text-slate-300">Password
               <input id="login-password" name="password" type="password" autocomplete="current-password" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
             </label>
+            <div class="-mt-2 text-right">
+              <button id="forgot-password-button" type="button" class="text-sm font-medium text-indigo-300 transition hover:text-indigo-200">Forgot password?</button>
+            </div>
             <button id="login-submit-button" type="submit" class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Sign in</button>
           </form>
 

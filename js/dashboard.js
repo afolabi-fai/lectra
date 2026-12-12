@@ -1,5 +1,6 @@
 import { auth, db } from "./firebase-config.js";
 import { haversineDistanceMeters } from "./security.js";
+import { startIdleTimeout } from "./idle-timeout.js";
 import {
   onAuthStateChanged,
   signOut
@@ -21,6 +22,7 @@ const elements = {
   content: document.querySelector("#dashboard-content"),
   headerContext: document.querySelector("#header-context"),
   userName: document.querySelector("#user-name"),
+  adminLink: document.querySelector("#admin-panel-link"),
   signOutButton: document.querySelector("#sign-out-button"),
   welcomeCopy: document.querySelector("#welcome-copy"),
   createCard: document.querySelector("#create-session-card"),
@@ -71,6 +73,8 @@ let unsubscribeSession = null;
 let unsubscribeAttendees = null;
 let unsubscribeLateRequests = null;
 let sessionExpiryTimer = null;
+let stopIdleTimeout = null;
+let idleTimeoutUid = null;
 
 function show(element) {
   element.classList.remove("hidden");
@@ -623,7 +627,20 @@ async function setupSignedInDashboard(user) {
   hide(elements.loading);
   show(elements.content);
   show(elements.createCard);
+  hide(elements.adminLink);
   elements.headerContext.textContent = "Attendance workspace";
+  try {
+    const adminSnapshot = await getDoc(doc(db, "admins", user.uid));
+    if (auth.currentUser?.uid === user.uid && adminSnapshot.exists()) {
+      show(elements.adminLink);
+    } else {
+      hide(elements.adminLink);
+    }
+  } catch (error) {
+    hide(elements.adminLink);
+    setMessage(elements.createMessage, `Could not verify admin access: ${errorMessage(error)}`, "error");
+  }
+
   try {
     const profile = await getDoc(doc(db, "users", user.uid));
     if (profile.exists()) {
@@ -664,6 +681,15 @@ elements.signOutButton.addEventListener("click", async () => {
 });
 
 onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    if (stopIdleTimeout) stopIdleTimeout();
+    stopIdleTimeout = null;
+    idleTimeoutUid = null;
+  } else if (idleTimeoutUid !== user.uid) {
+    if (stopIdleTimeout) stopIdleTimeout();
+    stopIdleTimeout = startIdleTimeout(auth, user);
+    idleTimeoutUid = user.uid;
+  }
   if (delegateSessionId) {
     isDelegate = false;
     currentUser = user;
@@ -681,6 +707,7 @@ onAuthStateChanged(auth, (user) => {
   }
   if (!user) {
     stopSessionListeners();
+    hide(elements.adminLink);
     window.location.replace("./index.html");
     return;
   }
