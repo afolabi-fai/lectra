@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase-config.js";
+import { startIdleTimeout } from "./idle-timeout.js";
 import {
   createUserWithEmailAndPassword,
   deleteUser,
@@ -29,6 +30,7 @@ const elements = {
   inviteInvalidMessage: document.querySelector("#invite-invalid-message"),
   loginForm: document.querySelector("#admin-login-form"),
   loginMessage: document.querySelector("#login-message"),
+  lecturerDashboardLink: document.querySelector("#lecturer-dashboard-link"),
   signOutButton: document.querySelector("#sign-out-button"),
   inviteSignupForm: document.querySelector("#invite-signup-form"),
   inviteSubmitButton: document.querySelector("#invite-submit-button"),
@@ -51,6 +53,9 @@ const inviteToken = new URLSearchParams(window.location.search).get("invite");
 let activeSessionSubscription = null;
 let currentAdminEmail = "";
 let inviteDetails = null;
+let authCheckVersion = 0;
+let stopIdleTimeout = null;
+let idleTimeoutUid = null;
 
 function show(element) {
   element.classList.remove("hidden");
@@ -272,10 +277,9 @@ async function handleInviteSignup(event) {
         throw new Error("The signed-in email does not match the invited address.");
       }
       transaction.set(doc(db, "admins", credential.user.uid), {
-        email: credential.user.email,
-        name,
-        createdAt: serverTimestamp(),
-        invitedBy: currentInvite.data().invitedBy || null
+        role: "admin",
+        inviteToken,
+        createdAt: serverTimestamp()
       });
       transaction.update(inviteRef, {
         used: true,
@@ -383,38 +387,63 @@ async function handleAdminLogin(event) {
 }
 
 async function checkAdmin(user) {
+  const checkVersion = ++authCheckVersion;
+  if (idleTimeoutUid && (!user || idleTimeoutUid !== user.uid)) {
+    if (stopIdleTimeout) stopIdleTimeout();
+    stopIdleTimeout = null;
+    idleTimeoutUid = null;
+  }
   if (activeSessionSubscription) {
     activeSessionSubscription();
     activeSessionSubscription = null;
   }
   if (!user) {
+    if (stopIdleTimeout) {
+      stopIdleTimeout();
+      stopIdleTimeout = null;
+    }
+    idleTimeoutUid = null;
     currentAdminEmail = "";
     hide(elements.dashboard);
+    hide(elements.lecturerDashboardLink);
     hide(elements.signOutButton);
     show(elements.loginView);
     return;
   }
 
   hide(elements.loginView);
+  hide(elements.lecturerDashboardLink);
+  hide(elements.signOutButton);
   setMessage(elements.dashboardMessage, "Verifying administrator access…");
   show(elements.dashboard);
   try {
     const adminSnapshot = await getDoc(doc(db, "admins", user.uid));
+    if (checkVersion !== authCheckVersion || auth.currentUser?.uid !== user.uid) return;
     if (!adminSnapshot.exists()) {
-      await signOut(auth);
       setMessage(elements.loginMessage, "This account is not listed as a Lectra administrator.", "error");
       show(elements.loginView);
       hide(elements.dashboard);
+      hide(elements.lecturerDashboardLink);
+      hide(elements.signOutButton);
+      await signOut(auth);
       return;
     }
     currentAdminEmail = user.email || adminSnapshot.data().email || "";
+    if (idleTimeoutUid !== user.uid) {
+      if (stopIdleTimeout) stopIdleTimeout();
+      stopIdleTimeout = startIdleTimeout(auth, user);
+      idleTimeoutUid = user.uid;
+    }
+    show(elements.lecturerDashboardLink);
     hide(elements.dashboardMessage);
     show(elements.signOutButton);
     subscribeToSessions();
   } catch (error) {
+    if (checkVersion !== authCheckVersion || auth.currentUser?.uid !== user.uid) return;
     setMessage(elements.loginMessage, `Could not verify admin access: ${getErrorMessage(error)}`, "error");
     hide(elements.dashboardMessage);
     hide(elements.dashboard);
+    hide(elements.lecturerDashboardLink);
     show(elements.loginView);
   }
 }
@@ -424,7 +453,14 @@ if (inviteToken) {
   elements.inviteSignupForm.addEventListener("submit", handleInviteSignup);
 } else {
   onAuthStateChanged(auth, checkAdmin, (error) => {
+    authCheckVersion += 1;
+    if (stopIdleTimeout) {
+      stopIdleTimeout();
+      stopIdleTimeout = null;
+    }
+    idleTimeoutUid = null;
     hide(elements.dashboard);
+    hide(elements.lecturerDashboardLink);
     show(elements.loginView);
     setMessage(elements.loginMessage, `Could not read sign-in state: ${getErrorMessage(error)}`, "error");
   });
