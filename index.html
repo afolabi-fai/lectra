@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <title>Lectra | Sign in</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+    <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+      <div class="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-indigo-600/20 blur-3xl"></div>
+      <div class="absolute -right-32 top-1/3 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
+    </div>
+
+    <main class="relative mx-auto flex min-h-screen max-w-6xl items-center px-5 py-10 sm:px-8">
+      <div class="mx-auto grid w-full max-w-5xl gap-10 lg:grid-cols-[1fr_0.9fr] lg:items-center">
+        <section class="hidden lg:block">
+          <a href="./index.html" class="inline-flex items-center gap-3" aria-label="Lectra home">
+            <span class="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-500 text-xl font-black text-white shadow-lg shadow-indigo-950/50">L</span>
+            <span class="text-xl font-semibold tracking-tight">Lectra</span>
+          </a>
+          <p class="mt-10 text-sm font-semibold uppercase tracking-[0.2em] text-indigo-300">Attendance, made simple</p>
+          <h1 class="mt-4 max-w-xl text-5xl font-semibold leading-tight tracking-tight">A clearer way to bring every class together.</h1>
+          <p class="mt-5 max-w-lg text-lg leading-8 text-slate-400">Create a course session, share a check-in link, and follow attendance as it happens.</p>
+        </section>
+
+        <section class="mx-auto w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/80 p-6 shadow-2xl shadow-black/20 sm:p-9">
+          <a href="./index.html" class="mb-8 inline-flex items-center gap-3 lg:hidden" aria-label="Lectra home">
+            <span class="grid h-10 w-10 place-items-center rounded-xl bg-indigo-500 text-lg font-black text-white">L</span>
+            <span class="text-lg font-semibold tracking-tight">Lectra</span>
+          </a>
+          <p class="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-indigo-300">Lectra workspace</p>
+          <h2 id="auth-title" class="text-3xl font-semibold tracking-tight">Welcome back</h2>
+          <p id="auth-description" class="mt-2 text-sm leading-6 text-slate-400">Sign in to manage your course attendance.</p>
+
+          <div class="mt-7 grid grid-cols-2 rounded-xl border border-slate-800 bg-slate-950/60 p-1" role="tablist" aria-label="Account access">
+            <button id="show-login-button" type="button" role="tab" aria-selected="true" class="rounded-lg bg-indigo-500 px-3 py-2.5 text-sm font-semibold text-white">Sign in</button>
+            <button id="show-signup-button" type="button" role="tab" aria-selected="false" class="rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-400 transition hover:text-white">Create account</button>
+          </div>
+
+          <form id="login-form" class="mt-6 space-y-4">
+            <label for="login-email" class="block text-sm font-medium text-slate-300">Email
+              <input id="login-email" name="email" type="email" autocomplete="username" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            </label>
+            <label for="login-password" class="block text-sm font-medium text-slate-300">Password
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            </label>
+            <button id="login-submit-button" type="submit" class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Sign in</button>
+          </form>
+
+          <form id="signup-form" class="mt-6 hidden space-y-4">
+            <label for="signup-name" class="block text-sm font-medium text-slate-300">Full name
+              <input id="signup-name" name="fullName" type="text" autocomplete="name" maxlength="100" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            </label>
+            <label for="signup-email" class="block text-sm font-medium text-slate-300">Email
+              <input id="signup-email" name="email" type="email" autocomplete="email" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            </label>
+            <label for="signup-password" class="block text-sm font-medium text-slate-300">Password
+              <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="6" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            </label>
+            <label for="signup-role" class="block text-sm font-medium text-slate-300">I’m signing up as a
+              <select id="signup-role" name="role" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+                <option value="lecturer">Lecturer</option>
+                <option value="courseRep">Course Rep</option>
+              </select>
+            </label>
+            <button id="signup-submit-button" type="submit" class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Create account</button>
+          </form>
+          <p id="auth-message" class="mt-4 min-h-5 text-sm" role="status" aria-live="polite"></p>
+          <p class="mt-5 text-center text-xs leading-5 text-slate-500">By continuing, you agree to use course attendance links responsibly.</p>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./js/auth.js"></script>
+  </body>
+</html>

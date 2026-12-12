@@ -1,0 +1,352 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function validMatric(matric) {
+      return matric is string && matric.matches('^[0-9]{4}/[0-9]{5}$');
+    }
+
+    function sanitizedMatric(matric) {
+      let parts = matric.split('/');
+      return parts[0] + '-' + parts[1];
+    }
+
+    function validInvite(token) {
+      let invitePath = /databases/$(database)/documents/invites/$(token);
+      return token is string
+        && token.matches('^[A-Za-z0-9_-]{20,128}$')
+        && exists(invitePath)
+        && get(invitePath).data.used == false
+        && get(invitePath).data.expiresAt is timestamp
+        && request.time < get(invitePath).data.expiresAt
+        && getAfter(invitePath).data.used == true
+        && getAfter(invitePath).data.usedBy == request.auth.uid
+        && getAfter(invitePath).data.usedAt == request.time;
+    }
+
+    function openSession(sessionId) {
+      let sessionPath = /databases/$(database)/documents/sessions/$(sessionId);
+      return exists(sessionPath)
+        && get(sessionPath).data.expiresAt is timestamp
+        && request.time < get(sessionPath).data.expiresAt;
+    }
+
+    function ownsSession(sessionId) {
+      let sessionPath = /databases/$(database)/documents/sessions/$(sessionId);
+      return signedIn()
+        && exists(sessionPath)
+        && get(sessionPath).data.ownerUid == request.auth.uid;
+    }
+
+    function canReadSession(sessionId) {
+      return isAdmin() || ownsSession(sessionId) || openSession(sessionId);
+    }
+
+    function acceptsAttendance(sessionId) {
+      let sessionPath = /databases/$(database)/documents/sessions/$(sessionId);
+      return openSession(sessionId)
+        && get(sessionPath).data.status == 'active'
+        && get(sessionPath).data.attendanceClosesAt is timestamp
+        && request.time < get(sessionPath).data.attendanceClosesAt;
+    }
+
+    function validDelegateToken(sessionId, token) {
+      let tokenPath = /databases/$(database)/documents/sessions/$(sessionId)/delegateTokens/$(token);
+      return token is string
+        && token.matches('^[A-Fa-f0-9]{64}$')
+        && exists(tokenPath)
+        && get(tokenPath).data.sessionId == sessionId
+        && get(tokenPath).data.expiresAt is timestamp
+        && request.time < get(tokenPath).data.expiresAt;
+    }
+
+    function hasDelegateEndAction(sessionId) {
+      let actionPath = /databases/$(database)/documents/sessions/$(sessionId)/delegateActions/current;
+      return existsAfter(actionPath)
+        && getAfter(actionPath).data.sessionId == sessionId
+        && getAfter(actionPath).data.action == 'endSession'
+        && getAfter(actionPath).data.createdAt == request.time
+        && validDelegateToken(sessionId, getAfter(actionPath).data.delegateToken);
+    }
+
+    function hasDelegateLateReviewAction(sessionId, requestId, status) {
+      let actionPath = /databases/$(database)/documents/sessions/$(sessionId)/delegateActions/current;
+      return existsAfter(actionPath)
+        && getAfter(actionPath).data.sessionId == sessionId
+        && getAfter(actionPath).data.action == 'reviewLateRequest'
+        && getAfter(actionPath).data.lateRequestId == requestId
+        && getAfter(actionPath).data.status == status
+        && getAfter(actionPath).data.createdAt == request.time
+        && validDelegateToken(sessionId, getAfter(actionPath).data.delegateToken);
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(
+          ['fullName', 'email', 'role', 'createdAt']
+        )
+        && request.resource.data.keys().hasAll(
+          ['fullName', 'email', 'role', 'createdAt']
+        )
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.fullName.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.role in ['lecturer', 'courseRep']
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /students/{studentId} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'fullName', 'matric', 'descriptor', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'fullName', 'matric', 'descriptor', 'createdAt'
+        ])
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.fullName.size() <= 100
+        && validMatric(request.resource.data.matric)
+        && studentId == sanitizedMatric(request.resource.data.matric)
+        && request.resource.data.descriptor is list
+        && request.resource.data.descriptor.size() == 128
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /{path=**}/sessions/{sessionId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || (resource.data.expiresAt is timestamp
+          && request.time < resource.data.expiresAt);
+      allow get: if exists(
+        /databases/$(database)/documents/sessions/$(sessionId)
+      );
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'courseCode', 'durationMinutes', 'location', 'radiusMeters',
+          'status', 'ownerUid', 'ownerName', 'createdAt',
+          'attendanceClosesAt', 'expiresAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'courseCode', 'durationMinutes', 'location', 'radiusMeters',
+          'status', 'ownerUid', 'ownerName', 'createdAt',
+          'attendanceClosesAt', 'expiresAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string
+        && request.resource.data.courseCode is string
+        && request.resource.data.courseCode.size() > 0
+        && request.resource.data.courseCode.size() <= 30
+        && request.resource.data.durationMinutes is int
+        && request.resource.data.durationMinutes >= 1
+        && request.resource.data.durationMinutes <= 240
+        && request.resource.data.location is map
+        && request.resource.data.location.keys().hasOnly(['latitude', 'longitude'])
+        && request.resource.data.location.keys().hasAll(['latitude', 'longitude'])
+        && request.resource.data.location.latitude is number
+        && request.resource.data.location.latitude >= -90
+        && request.resource.data.location.latitude <= 90
+        && request.resource.data.location.longitude is number
+        && request.resource.data.location.longitude >= -180
+        && request.resource.data.location.longitude <= 180
+        && request.resource.data.radiusMeters == 150
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.attendanceClosesAt is timestamp
+        && request.time < request.resource.data.attendanceClosesAt
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.attendanceClosesAt < request.resource.data.expiresAt;
+      allow update: if (isAdmin() || ownsSession(sessionId) || hasDelegateEndAction(sessionId))
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'endedAt'])
+        && request.resource.data.status == 'ended'
+        && request.resource.data.endedAt == request.time;
+      allow delete: if isAdmin() || ownsSession(sessionId);
+
+      match /delegateTokens/{token} {
+        allow get: if isAdmin()
+          || ownsSession(sessionId)
+          || validDelegateToken(sessionId, token);
+        allow list: if isAdmin() || ownsSession(sessionId);
+        allow create: if signedIn()
+          && token.matches('^[A-Fa-f0-9]{64}$')
+          && existsAfter(/databases/$(database)/documents/sessions/$(sessionId))
+          && (getAfter(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerUid == request.auth.uid
+            || isAdmin())
+          && request.resource.data.keys().hasOnly(['sessionId', 'createdAt', 'expiresAt'])
+          && request.resource.data.keys().hasAll(['sessionId', 'createdAt', 'expiresAt'])
+          && request.resource.data.sessionId == sessionId
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt == getAfter(
+            /databases/$(database)/documents/sessions/$(sessionId)
+          ).data.expiresAt;
+        allow update: if false;
+        allow delete: if isAdmin() || ownsSession(sessionId);
+      }
+
+      match /delegateActions/{actionId} {
+        allow read: if false;
+        allow create, update: if actionId == 'current'
+          && request.resource.data.keys().hasAll([
+            'sessionId', 'delegateToken', 'action', 'createdAt'
+          ])
+          && request.resource.data.sessionId == sessionId
+          && request.resource.data.createdAt == request.time
+          && validDelegateToken(sessionId, request.resource.data.delegateToken)
+          && (
+            (request.resource.data.action == 'endSession'
+              && request.resource.data.keys().hasOnly([
+                'sessionId', 'delegateToken', 'action', 'createdAt'
+              ]))
+            ||
+            (request.resource.data.action == 'reviewLateRequest'
+              && request.resource.data.keys().hasOnly([
+                'sessionId', 'delegateToken', 'action', 'lateRequestId',
+                'status', 'createdAt'
+              ])
+              && request.resource.data.lateRequestId is string
+              && request.resource.data.status in ['approved', 'rejected'])
+          );
+        allow delete: if false;
+      }
+
+      match /attendees/{attendeeId} {
+        allow read: if canReadSession(sessionId);
+        allow create: if acceptsAttendance(sessionId)
+          && request.resource.data.keys().hasOnly([
+            'fullName', 'matric', 'latitude', 'longitude', 'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'fullName', 'matric', 'latitude', 'longitude', 'createdAt'
+          ])
+          && request.resource.data.fullName is string
+          && request.resource.data.fullName.size() > 0
+          && request.resource.data.fullName.size() <= 100
+          && validMatric(request.resource.data.matric)
+          && attendeeId == sanitizedMatric(request.resource.data.matric)
+          && request.resource.data.latitude is number
+          && request.resource.data.latitude >= -90
+          && request.resource.data.latitude <= 90
+          && request.resource.data.longitude is number
+          && request.resource.data.longitude >= -180
+          && request.resource.data.longitude <= 180
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /lateRequests/{requestId} {
+        allow read: if canReadSession(sessionId);
+        allow create: if signedIn()
+          && exists(/databases/$(database)/documents/sessions/$(sessionId))
+          && request.resource.data.keys().hasOnly([
+            'fullName', 'matric', 'reason', 'requestedAt', 'status'
+          ])
+          && request.resource.data.keys().hasAll([
+            'fullName', 'matric', 'reason', 'requestedAt', 'status'
+          ])
+          && request.resource.data.fullName is string
+          && request.resource.data.fullName.size() > 0
+          && request.resource.data.fullName.size() <= 100
+          && validMatric(request.resource.data.matric)
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() > 0
+          && request.resource.data.reason.size() <= 500
+          && request.resource.data.requestedAt == request.time
+          && request.resource.data.status == 'pending';
+        allow update: if (isAdmin() || ownsSession(sessionId)
+            || hasDelegateLateReviewAction(
+              sessionId,
+              requestId,
+              request.resource.data.status
+            ))
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'reviewedAt'])
+          && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.reviewedAt == request.time;
+        allow delete: if isAdmin() || ownsSession(sessionId);
+      }
+    }
+
+    match /attendance/{attendanceId} {
+      allow read, write: if isAdmin();
+
+      allow create: if signedIn()
+        && acceptsAttendance(request.resource.data.sessionId)
+        && request.resource.data.keys()
+          .hasOnly(['sessionId', 'matric', 'createdAt'])
+        && request.resource.data.keys()
+          .hasAll(['sessionId', 'matric', 'createdAt'])
+        && request.resource.data.sessionId is string
+        && request.resource.data.sessionId.matches('^[A-Za-z0-9_-]+$')
+        && validMatric(request.resource.data.matric)
+        && request.resource.data.createdAt == request.time
+        && attendanceId == request.resource.data.sessionId + '_'
+          + sanitizedMatric(request.resource.data.matric);
+
+      allow get, list: if false;
+      allow update, delete: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow read: if signedIn()
+        && (request.auth.uid == adminUid || isAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == adminUid
+        && request.resource.data.keys().hasOnly(
+          ['role', 'inviteToken', 'createdAt']
+        )
+        && request.resource.data.keys().hasAll(
+          ['role', 'inviteToken', 'createdAt']
+        )
+        && request.resource.data.role == 'admin'
+        && request.resource.data.createdAt == request.time
+        && validInvite(request.resource.data.inviteToken);
+      allow update, delete: if false;
+    }
+
+    match /invites/{inviteId} {
+      allow read, create, delete: if false;
+      allow update: if signedIn()
+        && resource.data.used == false
+        && resource.data.expiresAt is timestamp
+        && request.time < resource.data.expiresAt
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['used', 'usedBy', 'usedAt'])
+        && request.resource.data.keys().hasAll(['used', 'usedBy', 'usedAt'])
+        && request.resource.data.used == true
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time
+        && existsAfter(
+          /databases/$(database)/documents/admins/$(request.auth.uid)
+        )
+        && getAfter(
+          /databases/$(database)/documents/admins/$(request.auth.uid)
+        ).data.inviteToken == inviteId
+        && getAfter(
+          /databases/$(database)/documents/admins/$(request.auth.uid)
+        ).data.role == 'admin';
+    }
+  }
+}

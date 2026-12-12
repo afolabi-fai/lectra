@@ -1,0 +1,10 @@
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Firebase local logs & cache
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
