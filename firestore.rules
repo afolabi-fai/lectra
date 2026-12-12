@@ -143,9 +143,6 @@ service cloud.firestore {
         || (signedIn() && resource.data.ownerUid == request.auth.uid)
         || (resource.data.expiresAt is timestamp
           && request.time < resource.data.expiresAt);
-      allow get: if exists(
-        /databases/$(database)/documents/sessions/$(sessionId)
-      );
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'courseCode', 'durationMinutes', 'location', 'radiusMeters',
