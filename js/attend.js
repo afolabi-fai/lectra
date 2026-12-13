@@ -59,6 +59,14 @@ let enrollmentSamples = [];
 let cameraStream = null;
 let busy = false;
 
+function formatMatricInput(input) {
+  const value = input.value;
+  const digits = value.replace(/\D/g, "");
+  if (!value.includes("/") && digits.length >= 9) {
+    input.value = `${digits.slice(0, 4)}/${digits.slice(4, 10)}`;
+  }
+}
+
 function setMessage(element, message, kind = "neutral") {
   element.textContent = message;
   element.classList.remove("text-rose-300", "text-emerald-300", "text-slate-400");
@@ -157,7 +165,7 @@ async function handleMatricSubmit(event) {
 
   const matric = elements.studentMatric.value.trim();
   if (!isValidMatric(matric)) {
-    setMessage(elements.attendanceMessage, "Enter a matric number in the format 2024/56878.", "error");
+    setMessage(elements.attendanceMessage, "Enter a matric number with 4 digits, a slash, then 4–6 digits (for example 2024/45678).", "error");
     return;
   }
 
@@ -409,6 +417,8 @@ async function handleLateRequest(event) {
 }
 
 elements.matricForm.addEventListener("submit", handleMatricSubmit);
+elements.studentMatric.addEventListener("input", () => formatMatricInput(elements.studentMatric));
+document.querySelector("#late-matric").addEventListener("input", (event) => formatMatricInput(event.currentTarget));
 elements.startEnrollmentButton.addEventListener("click", handleStartEnrollment);
 elements.captureAngleButton.addEventListener("click", handleCaptureAngle);
 elements.returningCheckinButton.addEventListener("click", handleReturningCheckIn);

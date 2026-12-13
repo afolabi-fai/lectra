@@ -1,4 +1,4 @@
-const MATRIC_PATTERN = /^\d{4}\/\d{5}$/;
+const MATRIC_PATTERN = /^\d{4}\/\d{4,6}$/;
 const EARTH_RADIUS_METERS = 6_371_000;
 
 export function isValidMatric(matric) {
@@ -7,7 +7,7 @@ export function isValidMatric(matric) {
 
 export function sanitizeMatric(matric) {
   if (!isValidMatric(matric)) {
-    throw new TypeError("Matric number must use the format 2024/56878.");
+    throw new TypeError("Matric number must use the format 2024/45678.");
   }
 
   return matric.replace("/", "-");

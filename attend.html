@@ -31,7 +31,7 @@
           <p id="session-details" class="mt-2 text-sm leading-6 text-slate-400"></p>
           <form id="matric-form" class="mt-7 space-y-4">
             <label for="student-matric" class="block text-sm font-medium text-slate-300">Matric number
-              <input id="student-matric" name="matric" type="text" inputmode="numeric" placeholder="2024/56878" pattern="[0-9]{4}/[0-9]{5}" maxlength="10" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="student-matric" name="matric" type="text" placeholder="2024/45678" pattern="[0-9]{4}/[0-9]{4,6}" maxlength="11" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
             </label>
             <button id="continue-button" type="submit" class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Continue</button>
           </form>
@@ -41,7 +41,7 @@
             <div>
               <h2 class="text-xl font-semibold">Set up face check-in</h2>
               <p class="mt-2 text-sm leading-6 text-slate-400">Enter your name, then capture a center view and two different side angles. Lectra saves a numerical face template, never camera images.</p>
-              <p class="mt-2 text-sm leading-6 text-slate-400">For returning check-ins, Lectra compares 128 face measurements; a Euclidean distance below 0.5 is a match. A brief head turn or blink is used as a basic liveness check.</p>
+              <p class="mt-2 text-sm leading-6 text-slate-400">For returning check-ins, Lectra compares 128 face measurements with a slightly forgiving match threshold. Hold still, then turn your head slightly or blink naturally; the liveness check usually takes 1–2 seconds.</p>
             </div>
             <label for="student-name" class="block text-sm font-medium text-slate-300">Full name
               <input id="student-name" name="fullName" type="text" maxlength="100" autocomplete="name" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
@@ -62,7 +62,7 @@
               <input id="late-name" name="fullName" type="text" maxlength="100" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
             </label>
             <label for="late-matric" class="block text-sm font-medium text-slate-300">Matric number
-              <input id="late-matric" name="matric" type="text" inputmode="numeric" placeholder="2024/56878" pattern="[0-9]{4}/[0-9]{5}" maxlength="10" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="late-matric" name="matric" type="text" placeholder="2024/45678" pattern="[0-9]{4}/[0-9]{4,6}" maxlength="11" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
             </label>
             <label for="late-reason" class="block text-sm font-medium text-slate-300">Reason
               <textarea id="late-reason" name="reason" rows="3" maxlength="500" required class="mt-2 w-full resize-y rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20"></textarea>

@@ -12,7 +12,7 @@ service cloud.firestore {
     }
 
     function validMatric(matric) {
-      return matric is string && matric.matches('^[0-9]{4}/[0-9]{5}$');
+      return matric is string && matric.matches('^[0-9]{4}/[0-9]{4,6}$');
     }
 
     function sanitizedMatric(matric) {

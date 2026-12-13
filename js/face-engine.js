@@ -2,7 +2,9 @@ const FACE_API_URL =
   "https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js";
 const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights";
 const DESCRIPTOR_LENGTH = 128;
-const MATCH_THRESHOLD = 0.5;
+const MATCH_THRESHOLD = 0.56;
+const DETECTOR_INPUT_SIZE = 224;
+const DETECTOR_SCORE_THRESHOLD = 0.45;
 
 let faceApiPromise;
 let modelsPromise;
@@ -80,8 +82,8 @@ export async function captureFace(video) {
     .detectSingleFace(
       video,
       new faceapi.TinyFaceDetectorOptions({
-        inputSize: 224,
-        scoreThreshold: 0.5
+        inputSize: DETECTOR_INPUT_SIZE,
+        scoreThreshold: DETECTOR_SCORE_THRESHOLD
       })
     )
     .withFaceLandmarks()
@@ -146,7 +148,6 @@ export async function verifyLiveness(video, onProgress = () => {}) {
   const timeoutMs = 20000;
   const startedAt = Date.now();
   let startingYaw = null;
-  let closedEyeFrames = 0;
   let blinkStarted = false;
   let lastDetectionAt = 0;
 
@@ -164,8 +165,8 @@ export async function verifyLiveness(video, onProgress = () => {}) {
             .detectSingleFace(
               video,
               new faceapi.TinyFaceDetectorOptions({
-                inputSize: 224,
-                scoreThreshold: 0.5
+                inputSize: DETECTOR_INPUT_SIZE,
+                scoreThreshold: DETECTOR_SCORE_THRESHOLD
               })
             )
             .withFaceLandmarks();
@@ -173,25 +174,23 @@ export async function verifyLiveness(video, onProgress = () => {}) {
           if (result) {
             const yaw = estimateYaw(result.landmarks);
             if (startingYaw === null) startingYaw = yaw;
-            if (Math.abs(yaw - startingYaw) >= 0.12) {
+            if (Math.abs(yaw - startingYaw) >= 0.08) {
               resolve("head turn");
               return;
             }
 
             const eyeRatio = averageEyeAspectRatio(result.landmarks);
             if (eyeRatio < 0.19) {
-              closedEyeFrames += 1;
-              if (closedEyeFrames >= 2) blinkStarted = true;
+              blinkStarted = true;
             } else if (eyeRatio > 0.23) {
               if (blinkStarted) {
                 resolve("blink");
                 return;
               }
-              closedEyeFrames = 0;
             }
-            onProgress("Turn your head slightly or blink naturally.");
+            onProgress("Hold still, then turn your head slightly or blink naturally. This usually takes 1–2 seconds.");
           } else {
-            onProgress("Keep your face in view. Turn your head or blink.");
+            onProgress("Keep your face in view, then turn slightly or blink naturally.");
           }
         }
         window.setTimeout(check, 80);
