@@ -81,7 +81,7 @@ export function startIdleTimeout(auth, user) {
       console.error("Could not sign out after inactivity.", error);
     } finally {
       clearStoredActivity();
-      window.location.replace("./index.html?reason=timeout");
+      window.location.replace("/?reason=timeout");
     }
   }
 

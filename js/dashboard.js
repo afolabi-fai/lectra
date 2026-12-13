@@ -1,6 +1,8 @@
 import { auth, db } from "./firebase-config.js";
 import { haversineDistanceMeters } from "./security.js";
 import { startIdleTimeout } from "./idle-timeout.js";
+import { resolveAttendeeNames } from "./attendance-data.js";
+import { downloadCsv } from "./csv.js";
 import {
   onAuthStateChanged,
   signOut
@@ -8,10 +10,13 @@ import {
 import {
   collection,
   doc,
+  getDocs,
   getDoc,
   onSnapshot,
+  query,
   serverTimestamp,
   Timestamp,
+  where,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -34,12 +39,19 @@ const elements = {
   locationStatus: document.querySelector("#location-status"),
   createButton: document.querySelector("#create-session-button"),
   createMessage: document.querySelector("#create-session-message"),
+  historyCard: document.querySelector("#session-history-card"),
+  historyCount: document.querySelector("#session-history-count"),
+  historyMessage: document.querySelector("#session-history-message"),
+  historyTableWrap: document.querySelector("#session-history-table-wrap"),
+  historyTableBody: document.querySelector("#session-history-table-body"),
+  backToHistoryButton: document.querySelector("#back-to-history-button"),
   sessionPanel: document.querySelector("#session-panel"),
   courseLabel: document.querySelector("#session-course-code"),
   sessionStatus: document.querySelector("#session-status-badge"),
   sessionMeta: document.querySelector("#session-meta"),
   studentLink: document.querySelector("#student-link"),
   delegateLink: document.querySelector("#delegate-link"),
+  delegateLinkPanel: document.querySelector("#delegate-link-panel"),
   copyStudentButton: document.querySelector("#copy-student-link-button"),
   copyDelegateButton: document.querySelector("#copy-delegate-link-button"),
   sessionMessage: document.querySelector("#session-message"),
@@ -72,6 +84,11 @@ let activeDelegateToken = null;
 let unsubscribeSession = null;
 let unsubscribeAttendees = null;
 let unsubscribeLateRequests = null;
+let unsubscribeSessionHistory = null;
+const historyCountSubscriptions = new Map();
+let historyStatusTimer = null;
+let latestHistorySnapshot = null;
+let attendeeSnapshotVersion = 0;
 let sessionExpiryTimer = null;
 let stopIdleTimeout = null;
 let idleTimeoutUid = null;
@@ -119,6 +136,164 @@ function formatDate(value) {
   const date = asDate(value);
   if (!date) return "—";
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function isSessionEnded(session) {
+  const closesAt = asDate(session.attendanceClosesAt)?.getTime();
+  return ["ended", "past", "completed", "complete", "closed", "finished"].includes(
+    String(session.status || "").toLowerCase()
+  ) || Boolean(session.endedAt || session.endTime || session.completedAt)
+    || (closesAt !== undefined && closesAt <= Date.now());
+}
+
+function safeFilename(value) {
+  return String(value || "attendance").replace(/[^A-Z0-9_-]+/gi, "_");
+}
+
+async function downloadSessionCsv(sessionId, courseCode) {
+  const snapshot = await getDocs(query(
+    collection(db, "attendance"),
+    where("sessionId", "==", sessionId)
+  ));
+  const records = snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
+  const resolvedRecords = await resolveAttendeeNames(db, records);
+  resolvedRecords.sort((left, right) => (
+    (asDate(right.data.createdAt)?.getTime() || 0)
+    - (asDate(left.data.createdAt)?.getTime() || 0)
+  ));
+  downloadCsv(
+    `${safeFilename(courseCode)}-attendance.csv`,
+    ["Full name", "Matric number", "Checked in"],
+    resolvedRecords.map(({ data }) => [
+      data.fullName || "",
+      data.matric || "",
+      formatDate(data.createdAt)
+    ])
+  );
+}
+
+function stopHistoryCountSubscriptions() {
+  historyCountSubscriptions.forEach((unsubscribe) => unsubscribe());
+  historyCountSubscriptions.clear();
+}
+
+function renderSessionHistory(snapshot) {
+  latestHistorySnapshot = snapshot;
+  if (historyStatusTimer) window.clearTimeout(historyStatusTimer);
+  stopHistoryCountSubscriptions();
+  elements.historyTableBody.replaceChildren();
+  const sessions = snapshot.docs
+    .map((entry) => ({ id: entry.id, data: entry.data() }))
+    .sort((left, right) => (
+      (asDate(right.data.createdAt || right.data.startedAt || right.data.startTime)?.getTime() || 0)
+      - (asDate(left.data.createdAt || left.data.startedAt || left.data.startTime)?.getTime() || 0)
+    ));
+  elements.historyCount.textContent = `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`;
+
+  if (sessions.length === 0) {
+    hide(elements.historyTableWrap);
+    show(elements.historyMessage);
+    setMessage(elements.historyMessage, "No course sessions found yet.");
+    return;
+  }
+
+  hide(elements.historyMessage);
+  show(elements.historyTableWrap);
+  const nextClosingTime = sessions
+    .map(({ data }) => asDate(data.attendanceClosesAt)?.getTime())
+    .filter((timestamp) => Number.isFinite(timestamp) && timestamp > Date.now())
+    .sort((left, right) => left - right)[0];
+  if (nextClosingTime) {
+    historyStatusTimer = window.setTimeout(
+      () => latestHistorySnapshot && renderSessionHistory(latestHistorySnapshot),
+      Math.max(0, nextClosingTime - Date.now() + 50)
+    );
+  }
+  sessions.forEach((session) => {
+    const row = document.createElement("tr");
+    const data = session.data;
+    const status = isSessionEnded(data) ? "Ended" : "Active";
+    appendCell(row, String(data.courseCode || "Course session"));
+    appendCell(row, formatDate(data.createdAt || data.startedAt || data.startTime));
+    const statusCell = appendCell(row, "");
+    const badge = document.createElement("span");
+    badge.className = status === "Active"
+      ? "rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
+      : "rounded-full bg-slate-700/70 px-2.5 py-1 text-xs font-medium text-slate-300";
+    badge.textContent = status;
+    statusCell.append(badge);
+
+    const countCell = appendCell(row, "Loading…");
+    const actions = document.createElement("td");
+    actions.className = "py-3 align-middle";
+    const actionGroup = document.createElement("div");
+    actionGroup.className = "flex flex-wrap gap-2";
+    const viewButton = document.createElement("button");
+    viewButton.type = "button";
+    viewButton.className = "rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-indigo-400 hover:text-white";
+    viewButton.textContent = "View Students";
+    viewButton.addEventListener("click", async () => {
+      try {
+        if (await loadSession(session.id)) {
+          elements.sessionPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      } catch (error) {
+        setMessage(elements.historyMessage, `Could not open session: ${errorMessage(error)}`, "error");
+        show(elements.historyMessage);
+      }
+    });
+    const downloadButton = document.createElement("button");
+    downloadButton.type = "button";
+    downloadButton.className = "rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600";
+    downloadButton.textContent = "Download CSV";
+    downloadButton.addEventListener("click", async () => {
+      downloadButton.disabled = true;
+      try {
+        await downloadSessionCsv(session.id, data.courseCode);
+      } catch (error) {
+        setMessage(elements.historyMessage, `Could not download attendance: ${errorMessage(error)}`, "error");
+        show(elements.historyMessage);
+      } finally {
+        downloadButton.disabled = false;
+      }
+    });
+    actionGroup.append(viewButton, downloadButton);
+    actions.append(actionGroup);
+    row.append(actions);
+    elements.historyTableBody.append(row);
+
+    const subscription = onSnapshot(query(
+      collection(db, "attendance"),
+      where("sessionId", "==", session.id)
+    ), (attendanceSnapshot) => {
+      countCell.textContent = String(attendanceSnapshot.size);
+    }, (error) => {
+      countCell.textContent = "Unavailable";
+      setMessage(elements.historyMessage, `Could not load student count: ${errorMessage(error)}`, "error");
+      show(elements.historyMessage);
+    });
+    historyCountSubscriptions.set(session.id, subscription);
+  });
+}
+
+function subscribeToSessionHistory(user) {
+  if (unsubscribeSessionHistory) unsubscribeSessionHistory();
+  if (historyStatusTimer) window.clearTimeout(historyStatusTimer);
+  latestHistorySnapshot = null;
+  stopHistoryCountSubscriptions();
+  elements.historyCount.textContent = "Loading…";
+  setMessage(elements.historyMessage, "Loading session history…");
+  show(elements.historyMessage);
+  hide(elements.historyTableWrap);
+  unsubscribeSessionHistory = onSnapshot(query(
+    collection(db, "sessions"),
+    where("ownerUid", "==", user.uid)
+  ), renderSessionHistory, (error) => {
+    elements.historyCount.textContent = "Unavailable";
+    setMessage(elements.historyMessage, `Could not load session history: ${errorMessage(error)}`, "error");
+    show(elements.historyMessage);
+    hide(elements.historyTableWrap);
+  });
 }
 
 function displayAccessError(message) {
@@ -186,7 +361,7 @@ function renderAttendees() {
     const gps = gpsResult(data);
     appendCell(row, String(data.fullName || "—"));
     appendCell(row, String(data.matric || "—"));
-    appendCell(row, formatDate(data.createdAt));
+    appendCell(row, formatDate(data.createdAt || data.startedAt || data.startTime));
     appendCell(row, gps.distance === null ? "—" : `${Math.round(gps.distance)} m`);
     const statusCell = appendCell(row, "");
     const badge = document.createElement("span");
@@ -315,6 +490,7 @@ function startSessionListeners(sessionId) {
   stopSessionListeners();
   currentSessionId = sessionId;
   attendeeRecords = [];
+  attendeeSnapshotVersion += 1;
   lateRequestRecords = [];
   elements.attendeeCount.textContent = "Loading…";
   setMessage(elements.attendeesMessage, "Loading attendees…");
@@ -338,9 +514,24 @@ function startSessionListeners(sessionId) {
     displayAccessError(`Could not load session: ${errorMessage(error)}`);
   });
 
-  unsubscribeAttendees = onSnapshot(collection(db, "sessions", sessionId, "attendees"), (snapshot) => {
-    attendeeRecords = snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
-    renderAttendees();
+  unsubscribeAttendees = onSnapshot(query(
+    collection(db, "attendance"),
+    where("sessionId", "==", sessionId)
+  ), async (snapshot) => {
+    const version = ++attendeeSnapshotVersion;
+    const records = snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
+    elements.attendeeCount.textContent = `${records.length} ${records.length === 1 ? "attendee" : "attendees"}`;
+    try {
+      const resolvedRecords = await resolveAttendeeNames(db, records);
+      if (currentSessionId !== sessionId || version !== attendeeSnapshotVersion) return;
+      attendeeRecords = resolvedRecords;
+      renderAttendees();
+    } catch (error) {
+      if (currentSessionId !== sessionId || version !== attendeeSnapshotVersion) return;
+      setMessage(elements.attendeesMessage, `Could not load student details: ${errorMessage(error)}`, "error");
+      show(elements.attendeesMessage);
+      hide(elements.attendeesTableWrap);
+    }
   }, (error) => {
     setMessage(elements.attendeesMessage, `Could not load attendees: ${errorMessage(error)}`, "error");
     show(elements.attendeesMessage);
@@ -357,6 +548,7 @@ function startSessionListeners(sessionId) {
 }
 
 function stopSessionListeners() {
+  attendeeSnapshotVersion += 1;
   if (unsubscribeSession) unsubscribeSession();
   if (unsubscribeAttendees) unsubscribeAttendees();
   if (unsubscribeLateRequests) unsubscribeLateRequests();
@@ -368,13 +560,14 @@ function stopSessionListeners() {
 }
 
 function buildLinks(sessionId, token) {
-  const studentUrl = new URL("./attend.html", window.location.href);
+  const studentUrl = new URL("/attend", window.location.origin);
   studentUrl.searchParams.set("session", sessionId);
-  const delegateUrl = new URL("./dashboard.html", window.location.href);
+  const delegateUrl = new URL("/dashboard", window.location.origin);
   delegateUrl.searchParams.set("delegate", sessionId);
   if (token) delegateUrl.searchParams.set("key", token);
   elements.studentLink.value = studentUrl.toString();
-  elements.delegateLink.value = delegateUrl.toString();
+  elements.delegateLink.value = token ? delegateUrl.toString() : "";
+  elements.delegateLinkPanel.classList.toggle("hidden", !token);
 }
 
 async function loadSession(sessionId, token = null) {
@@ -419,7 +612,7 @@ async function loadSession(sessionId, token = null) {
     activeDelegateToken = hasValidDelegateToken ? token : null;
     currentSession = data;
     currentSessionId = sessionId;
-    if (activeDelegateToken) buildLinks(sessionId, activeDelegateToken);
+    buildLinks(sessionId, activeDelegateToken);
     show(elements.sessionPanel);
     startSessionListeners(sessionId);
     return true;
@@ -627,8 +820,11 @@ async function setupSignedInDashboard(user) {
   hide(elements.loading);
   show(elements.content);
   show(elements.createCard);
+  show(elements.historyCard);
+  show(elements.backToHistoryButton);
   hide(elements.adminLink);
   elements.headerContext.textContent = "Attendance workspace";
+  subscribeToSessionHistory(user);
   try {
     const adminSnapshot = await getDoc(doc(db, "admins", user.uid));
     if (auth.currentUser?.uid === user.uid && adminSnapshot.exists()) {
@@ -659,6 +855,8 @@ async function setupSignedInDashboard(user) {
     elements.headerContext.textContent = "Course rep delegate access";
     elements.welcomeCopy.textContent = "You’re monitoring this attendance session using its course rep delegate link.";
     hide(elements.createCard);
+    hide(elements.historyCard);
+    hide(elements.backToHistoryButton);
     await loadSession(delegateSessionId, delegateToken);
   }
 }
@@ -671,10 +869,19 @@ elements.copyStudentButton.addEventListener("click", () => copyLink(elements.stu
 elements.copyDelegateButton.addEventListener("click", () => copyLink(elements.delegateLink, elements.copyDelegateButton, elements.sessionMessage));
 elements.endSessionButton.addEventListener("click", endSession);
 elements.downloadButton.addEventListener("click", exportAttendance);
+elements.backToHistoryButton.addEventListener("click", () => {
+  stopSessionListeners();
+  currentSessionId = null;
+  currentSession = null;
+  attendeeRecords = [];
+  lateRequestRecords = [];
+  hide(elements.sessionPanel);
+  show(elements.historyCard);
+});
 elements.signOutButton.addEventListener("click", async () => {
   try {
     await signOut(auth);
-    window.location.assign("./index.html");
+    window.location.assign("/");
   } catch (error) {
     setMessage(elements.sessionMessage, `Could not sign out: ${errorMessage(error)}`, "error");
   }
@@ -685,6 +892,16 @@ onAuthStateChanged(auth, (user) => {
     if (stopIdleTimeout) stopIdleTimeout();
     stopIdleTimeout = null;
     idleTimeoutUid = null;
+    if (unsubscribeSessionHistory) {
+      unsubscribeSessionHistory();
+      unsubscribeSessionHistory = null;
+    }
+    if (historyStatusTimer) {
+      window.clearTimeout(historyStatusTimer);
+      historyStatusTimer = null;
+    }
+    latestHistorySnapshot = null;
+    stopHistoryCountSubscriptions();
   } else if (idleTimeoutUid !== user.uid) {
     if (stopIdleTimeout) stopIdleTimeout();
     stopIdleTimeout = startIdleTimeout(auth, user);
@@ -696,6 +913,8 @@ onAuthStateChanged(auth, (user) => {
     hide(elements.loading);
     show(elements.content);
     hide(elements.createCard);
+    hide(elements.historyCard);
+    hide(elements.backToHistoryButton);
     elements.headerContext.textContent = "Course rep delegate access";
     elements.welcomeCopy.textContent = "You’re monitoring this attendance session using its course rep delegate link.";
     if (user) {
@@ -708,7 +927,7 @@ onAuthStateChanged(auth, (user) => {
   if (!user) {
     stopSessionListeners();
     hide(elements.adminLink);
-    window.location.replace("./index.html");
+    window.location.replace("/");
     return;
   }
   setupSignedInDashboard(user);

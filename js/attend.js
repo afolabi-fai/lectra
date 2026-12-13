@@ -307,6 +307,9 @@ async function recordAttendance(descriptor, requireFaceMatch) {
     await setDoc(attendanceRef, {
       sessionId,
       matric: currentMatric,
+      fullName: currentStudent?.fullName || "",
+      latitude: point.latitude,
+      longitude: point.longitude,
       createdAt: serverTimestamp()
     });
   } catch (error) {

@@ -301,17 +301,31 @@ service cloud.firestore {
       allow create: if signedIn()
         && acceptsAttendance(request.resource.data.sessionId)
         && request.resource.data.keys()
-          .hasOnly(['sessionId', 'matric', 'createdAt'])
+          .hasOnly([
+            'sessionId', 'matric', 'fullName', 'latitude', 'longitude', 'createdAt'
+          ])
         && request.resource.data.keys()
-          .hasAll(['sessionId', 'matric', 'createdAt'])
+          .hasAll([
+            'sessionId', 'matric', 'fullName', 'latitude', 'longitude', 'createdAt'
+          ])
         && request.resource.data.sessionId is string
         && request.resource.data.sessionId.matches('^[A-Za-z0-9_-]+$')
         && validMatric(request.resource.data.matric)
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.fullName.size() <= 100
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
         && request.resource.data.createdAt == request.time
         && attendanceId == request.resource.data.sessionId + '_'
           + sanitizedMatric(request.resource.data.matric);
 
-      allow get, list: if false;
+      allow get, list: if resource.data.sessionId is string
+        && canReadSession(resource.data.sessionId);
       allow update, delete: if false;
     }
 

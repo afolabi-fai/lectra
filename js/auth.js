@@ -123,7 +123,7 @@ function routeAuthenticatedUser(user) {
     try {
       const adminSnapshot = await getDoc(doc(db, "admins", user.uid));
       if (auth.currentUser?.uid !== user.uid) return;
-      window.location.replace(adminSnapshot.exists() ? "./admin.html" : "./dashboard.html");
+      window.location.replace(adminSnapshot.exists() ? "/admin" : "/dashboard");
     } catch (error) {
       if (auth.currentUser?.uid !== user.uid) return;
       setMessage(`Could not check your account access: ${errorMessage(error)}`, "error");
@@ -161,7 +161,7 @@ async function handleSignup(event) {
       createdAt: serverTimestamp()
     });
     signupInProgress = false;
-    window.location.assign("./dashboard.html");
+    window.location.assign("/dashboard");
   } catch (error) {
     let message = errorMessage(error);
     if (credential?.user) {

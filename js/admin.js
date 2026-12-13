@@ -1,5 +1,7 @@
 import { auth, db } from "./firebase-config.js";
 import { startIdleTimeout } from "./idle-timeout.js";
+import { resolveAttendeeNames } from "./attendance-data.js";
+import { downloadCsv } from "./csv.js";
 import {
   createUserWithEmailAndPassword,
   deleteUser,
@@ -8,13 +10,16 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
+  collection,
   collectionGroup,
   doc,
   getDoc,
   onSnapshot,
+  query,
   runTransaction,
   serverTimestamp,
-  Timestamp
+  Timestamp,
+  where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const EMAILJS_SERVICE_ID = "YOUR_EMAILJS_SERVICE_ID";
@@ -46,11 +51,27 @@ const elements = {
   sessionsTableWrap: document.querySelector("#sessions-table-wrap"),
   sessionsTableBody: document.querySelector("#sessions-table-body"),
   sessionCount: document.querySelector("#session-count"),
-  dashboardMessage: document.querySelector("#dashboard-message")
+  dashboardMessage: document.querySelector("#dashboard-message"),
+  sessionDetailDialog: document.querySelector("#session-detail-dialog"),
+  closeSessionDetailButton: document.querySelector("#close-session-detail-button"),
+  sessionDetailTitle: document.querySelector("#session-detail-title"),
+  sessionDetailMeta: document.querySelector("#session-detail-meta"),
+  sessionDetailMessage: document.querySelector("#session-detail-message"),
+  sessionDetailTableWrap: document.querySelector("#session-detail-table-wrap"),
+  sessionDetailTableBody: document.querySelector("#session-detail-table-body"),
+  downloadSessionCsvButton: document.querySelector("#download-session-csv-button")
 };
 
 const inviteToken = new URLSearchParams(window.location.search).get("invite");
 let activeSessionSubscription = null;
+let sessionCountSubscriptions = new Map();
+let sessionRecords = [];
+let attendeeCounts = new Map();
+let detailSubscription = null;
+let detailSession = null;
+let detailAttendees = [];
+let detailSnapshotVersion = 0;
+let sessionStatusTimer = null;
 let currentAdminEmail = "";
 let inviteDetails = null;
 let authCheckVersion = 0;
@@ -112,9 +133,7 @@ function makeInviteToken() {
 }
 
 function inviteUrl(token) {
-  const url = new URL(window.location.href);
-  url.search = "";
-  url.hash = "";
+  const url = new URL("/admin", window.location.origin);
   url.searchParams.set("invite", token);
   return url.toString();
 }
@@ -137,19 +156,13 @@ function formatDate(value) {
 
 function sessionStatus(data) {
   const explicit = String(data.status || "").toLowerCase();
-  if (["active", "in_progress", "in-progress", "ongoing", "live"].includes(explicit)) return "Active";
-  if (["past", "ended", "completed", "complete", "closed", "finished"].includes(explicit)) return "Past";
-  return data.endedAt || data.endTime || data.completedAt ? "Past" : "Active";
-}
-
-function participantCount(data) {
-  for (const key of ["participantCount", "attendeeCount", "learnerCount", "enrolledCount"]) {
-    if (Number.isFinite(data[key])) return String(data[key]);
+  const closesAt = asDate(data.attendanceClosesAt)?.getTime();
+  if (["ended", "past", "completed", "complete", "closed", "finished"].includes(explicit)
+    || data.endedAt || data.endTime || data.completedAt
+    || (closesAt !== undefined && closesAt <= Date.now())) {
+    return "Ended";
   }
-  for (const key of ["participants", "attendees", "learners"]) {
-    if (Array.isArray(data[key])) return String(data[key].length);
-  }
-  return "—";
+  return "Active";
 }
 
 function appendCell(row, value, className = "") {
@@ -160,16 +173,11 @@ function appendCell(row, value, className = "") {
   return cell;
 }
 
-function renderSessions(snapshot) {
-  const sessions = snapshot.docs.map((sessionDoc) => ({
-    id: sessionDoc.id,
-    path: sessionDoc.ref.path,
-    courseId: sessionDoc.ref.parent.parent?.id || "—",
-    data: sessionDoc.data()
-  }));
-  sessions.sort((left, right) => {
-    const leftDate = asDate(left.data.startedAt || left.data.startTime || left.data.createdAt)?.getTime() || 0;
-    const rightDate = asDate(right.data.startedAt || right.data.startTime || right.data.createdAt)?.getTime() || 0;
+function renderSessions() {
+  if (sessionStatusTimer) window.clearTimeout(sessionStatusTimer);
+  const sessions = [...sessionRecords].sort((left, right) => {
+    const leftDate = asDate(left.data.createdAt || left.data.startedAt || left.data.startTime)?.getTime() || 0;
+    const rightDate = asDate(right.data.createdAt || right.data.startedAt || right.data.startTime)?.getTime() || 0;
     return rightDate - leftDate;
   });
 
@@ -177,22 +185,43 @@ function renderSessions(snapshot) {
   for (const session of sessions) {
     const data = session.data;
     const row = document.createElement("tr");
-    const course = data.courseName || data.courseTitle || session.courseId;
-    const title = data.sessionName || data.title || data.name || session.id;
+    row.className = "cursor-pointer transition hover:bg-slate-800/60 focus-within:bg-slate-800/60";
+    row.tabIndex = 0;
+    row.setAttribute("aria-label", `View attendance for ${data.courseCode || session.id}`);
     const status = sessionStatus(data);
-
-    appendCell(row, String(course));
-    appendCell(row, String(title), "max-w-56 truncate");
-    appendCell(row, participantCount(data));
-    appendCell(row, formatDate(data.startedAt || data.startTime || data.createdAt));
+    appendCell(row, String(data.courseCode || data.courseName || data.courseTitle || session.courseId));
+    appendCell(row, String(data.ownerName || "—"), "max-w-40 truncate");
+    appendCell(row, attendeeCounts.get(session.id) || "Loading…");
+    appendCell(row, formatDate(data.createdAt || data.startedAt || data.startTime));
     appendCell(row, formatDate(data.endedAt || data.endTime || data.completedAt));
-    const statusCell = appendCell(row, status);
+    const statusCell = appendCell(row, "");
     const badge = document.createElement("span");
     badge.className = status === "Active"
       ? "rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
       : "rounded-full bg-slate-700/70 px-2.5 py-1 text-xs font-medium text-slate-300";
     badge.textContent = status;
-    statusCell.replaceChildren(badge);
+    statusCell.append(badge);
+    const actionCell = document.createElement("td");
+    actionCell.className = "py-3 align-middle";
+    const viewButton = document.createElement("button");
+    viewButton.type = "button";
+    viewButton.className = "whitespace-nowrap rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-indigo-400 hover:text-white";
+    viewButton.textContent = "View / CSV";
+    viewButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      openSessionDetails(session);
+    });
+    actionCell.append(viewButton);
+    row.append(actionCell);
+    row.addEventListener("click", (event) => {
+      if (!event.target.closest("button")) openSessionDetails(session);
+    });
+    row.addEventListener("keydown", (event) => {
+      if (event.target === row && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        openSessionDetails(session);
+      }
+    });
     elements.sessionsTableBody.append(row);
   }
 
@@ -205,22 +234,156 @@ function renderSessions(snapshot) {
   }
   hide(elements.sessionsMessage);
   show(elements.sessionsTableWrap);
+  const nextClosingTime = sessions
+    .map(({ data }) => asDate(data.attendanceClosesAt)?.getTime())
+    .filter((timestamp) => Number.isFinite(timestamp) && timestamp > Date.now())
+    .sort((left, right) => left - right)[0];
+  if (nextClosingTime) {
+    sessionStatusTimer = window.setTimeout(
+      renderSessions,
+      Math.max(0, nextClosingTime - Date.now() + 50)
+    );
+  }
+}
+
+function stopSessionCountSubscriptions() {
+  sessionCountSubscriptions.forEach((unsubscribe) => unsubscribe());
+  sessionCountSubscriptions.clear();
+  attendeeCounts.clear();
+}
+
+function subscribeToSessionCount(session) {
+  if (sessionCountSubscriptions.has(session.id)) return;
+  const unsubscribe = onSnapshot(query(
+    collection(db, "attendance"),
+    where("sessionId", "==", session.id)
+  ), (snapshot) => {
+    attendeeCounts.set(session.id, String(snapshot.size));
+    renderSessions();
+  }, (error) => {
+    attendeeCounts.set(session.id, "Unavailable");
+    renderSessions();
+    setMessage(elements.sessionsMessage, `Could not load student count: ${getErrorMessage(error)}`, "error");
+    show(elements.sessionsMessage);
+  });
+  sessionCountSubscriptions.set(session.id, unsubscribe);
 }
 
 function subscribeToSessions() {
   if (activeSessionSubscription) activeSessionSubscription();
+  stopSessionCountSubscriptions();
+  sessionRecords = [];
   elements.sessionsTableBody.replaceChildren();
   elements.sessionCount.textContent = "Loading…";
   setMessage(elements.sessionsMessage, "Loading sessions…");
   show(elements.sessionsMessage);
   hide(elements.sessionsTableWrap);
 
-  activeSessionSubscription = onSnapshot(collectionGroup(db, "sessions"), renderSessions, (error) => {
+  activeSessionSubscription = onSnapshot(collectionGroup(db, "sessions"), (snapshot) => {
+    sessionRecords = snapshot.docs.map((sessionDoc) => ({
+      id: sessionDoc.id,
+      path: sessionDoc.ref.path,
+      courseId: sessionDoc.ref.parent.parent?.id || "—",
+      data: sessionDoc.data()
+    }));
+    const sessionIds = new Set(sessionRecords.map((session) => session.id));
+    for (const [sessionId, unsubscribe] of sessionCountSubscriptions) {
+      if (!sessionIds.has(sessionId)) {
+        unsubscribe();
+        sessionCountSubscriptions.delete(sessionId);
+        attendeeCounts.delete(sessionId);
+      }
+    }
+    sessionRecords.forEach(subscribeToSessionCount);
+    renderSessions();
+  }, (error) => {
     elements.sessionCount.textContent = "Unavailable";
     setMessage(elements.sessionsMessage, `Could not load sessions: ${getErrorMessage(error)}`, "error");
     show(elements.sessionsMessage);
     hide(elements.sessionsTableWrap);
   });
+}
+
+function stopSessionDetails() {
+  detailSnapshotVersion += 1;
+  if (detailSubscription) detailSubscription();
+  detailSubscription = null;
+  detailSession = null;
+  detailAttendees = [];
+  elements.sessionDetailTableBody.replaceChildren();
+}
+
+function openSessionDetails(session) {
+  stopSessionDetails();
+  detailSession = session;
+  elements.sessionDetailTitle.textContent = `${session.data.courseCode || "Course session"} students`;
+  elements.sessionDetailMeta.textContent = `Started ${formatDate(session.data.createdAt || session.data.startedAt || session.data.startTime)} · ${sessionStatus(session.data)}`;
+  setMessage(elements.sessionDetailMessage, "Loading students…");
+  show(elements.sessionDetailMessage);
+  hide(elements.sessionDetailTableWrap);
+  elements.downloadSessionCsvButton.disabled = true;
+  elements.sessionDetailDialog.showModal();
+
+  detailSubscription = onSnapshot(query(
+    collection(db, "attendance"),
+    where("sessionId", "==", session.id)
+  ), async (snapshot) => {
+    const snapshotVersion = ++detailSnapshotVersion;
+    try {
+      const records = snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
+      const resolvedRecords = await resolveAttendeeNames(db, records);
+      if (detailSession?.id !== session.id || snapshotVersion !== detailSnapshotVersion) return;
+      detailAttendees = resolvedRecords;
+      elements.sessionDetailTableBody.replaceChildren();
+      elements.downloadSessionCsvButton.disabled = false;
+      if (resolvedRecords.length === 0) {
+        hide(elements.sessionDetailTableWrap);
+        show(elements.sessionDetailMessage);
+        setMessage(elements.sessionDetailMessage, "No students have checked in yet.");
+        return;
+      }
+
+      resolvedRecords.sort((left, right) => (
+        (asDate(right.data.createdAt)?.getTime() || 0)
+        - (asDate(left.data.createdAt)?.getTime() || 0)
+      ));
+      resolvedRecords.forEach(({ data }) => {
+        const row = document.createElement("tr");
+        appendCell(row, String(data.fullName || "—"));
+        appendCell(row, String(data.matric || "—"));
+        appendCell(row, formatDate(data.createdAt));
+        elements.sessionDetailTableBody.append(row);
+      });
+      hide(elements.sessionDetailMessage);
+      show(elements.sessionDetailTableWrap);
+    } catch (error) {
+      if (detailSession?.id !== session.id || snapshotVersion !== detailSnapshotVersion) return;
+      elements.downloadSessionCsvButton.disabled = true;
+      hide(elements.sessionDetailTableWrap);
+      show(elements.sessionDetailMessage);
+      setMessage(elements.sessionDetailMessage, `Could not load student details: ${getErrorMessage(error)}`, "error");
+    }
+  }, (error) => {
+    if (detailSession?.id !== session.id) return;
+    elements.downloadSessionCsvButton.disabled = true;
+    hide(elements.sessionDetailTableWrap);
+    show(elements.sessionDetailMessage);
+    setMessage(elements.sessionDetailMessage, `Could not load students: ${getErrorMessage(error)}`, "error");
+  });
+}
+
+function downloadDetailCsv() {
+  if (!detailSession) return;
+  const course = String(detailSession.data.courseCode || "attendance").replace(/[^A-Z0-9_-]+/gi, "_");
+  downloadCsv(
+    `${course}-attendance.csv`,
+    ["Full name", "Matric number", "Timestamp"],
+    detailAttendees.map(({ data }) => [
+      data.fullName || "",
+      data.matric || "",
+      formatDate(data.createdAt)
+    ])
+  );
 }
 
 async function validateInvite(token) {
@@ -388,6 +551,17 @@ async function handleAdminLogin(event) {
 
 async function checkAdmin(user) {
   const checkVersion = ++authCheckVersion;
+  if (sessionStatusTimer) {
+    window.clearTimeout(sessionStatusTimer);
+    sessionStatusTimer = null;
+  }
+  stopSessionCountSubscriptions();
+  sessionRecords = [];
+  if (elements.sessionDetailDialog.open) {
+    elements.sessionDetailDialog.close();
+  } else {
+    stopSessionDetails();
+  }
   if (idleTimeoutUid && (!user || idleTimeoutUid !== user.uid)) {
     if (stopIdleTimeout) stopIdleTimeout();
     stopIdleTimeout = null;
@@ -467,6 +641,12 @@ if (inviteToken) {
   elements.loginForm.addEventListener("submit", handleAdminLogin);
   elements.createInviteForm.addEventListener("submit", handleCreateInvite);
   elements.copyInviteButton.addEventListener("click", copyInviteLink);
+  elements.closeSessionDetailButton.addEventListener("click", () => elements.sessionDetailDialog.close());
+  elements.sessionDetailDialog.addEventListener("close", stopSessionDetails);
+  elements.sessionDetailDialog.addEventListener("click", (event) => {
+    if (event.target === elements.sessionDetailDialog) elements.sessionDetailDialog.close();
+  });
+  elements.downloadSessionCsvButton.addEventListener("click", downloadDetailCsv);
   elements.signOutButton.addEventListener("click", async () => {
     try {
       await signOut(auth);

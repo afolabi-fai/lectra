@@ -16,7 +16,7 @@
 
     <main class="relative mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-12">
       <header class="mb-10 flex items-center justify-between gap-4">
-        <a href="./" class="flex items-center gap-3" aria-label="Lectra home">
+        <a href="/" class="flex items-center gap-3" aria-label="Lectra home">
           <span class="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-500 text-xl font-black text-white shadow-lg shadow-indigo-950/50">L</span>
           <span>
             <span class="block text-lg font-semibold tracking-tight">Lectra</span>
@@ -24,7 +24,7 @@
           </span>
         </a>
         <div class="flex items-center gap-3">
-          <a id="lecturer-dashboard-link" href="./dashboard.html" class="hidden rounded-xl border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white">Lecturer Dashboard</a>
+          <a id="lecturer-dashboard-link" href="/dashboard" class="hidden rounded-xl border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white">Lecturer Dashboard</a>
           <button id="sign-out-button" type="button" class="hidden rounded-xl border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 transition hover:border-slate-500 hover:text-white">Sign out</button>
         </div>
       </header>
@@ -110,15 +110,16 @@
             </div>
             <p id="sessions-message" class="py-8 text-center text-sm text-slate-400" role="status" aria-live="polite">Loading sessions…</p>
             <div id="sessions-table-wrap" class="hidden overflow-x-auto">
-              <table class="w-full min-w-[680px] text-left text-sm">
+              <table class="w-full min-w-[850px] text-left text-sm">
                 <thead class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th scope="col" class="pb-3 pr-4 font-medium">Course</th>
-                    <th scope="col" class="pb-3 pr-4 font-medium">Session</th>
-                    <th scope="col" class="pb-3 pr-4 font-medium">Participants</th>
+                    <th scope="col" class="pb-3 pr-4 font-medium">Course code</th>
+                    <th scope="col" class="pb-3 pr-4 font-medium">Owner</th>
+                    <th scope="col" class="pb-3 pr-4 font-medium">Students</th>
                     <th scope="col" class="pb-3 pr-4 font-medium">Started</th>
                     <th scope="col" class="pb-3 pr-4 font-medium">Ended</th>
-                    <th scope="col" class="pb-3 font-medium">Status</th>
+                    <th scope="col" class="pb-3 pr-4 font-medium">Status</th>
+                    <th scope="col" class="pb-3 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="sessions-table-body" class="divide-y divide-slate-800/80"></tbody>
@@ -128,6 +129,35 @@
         </div>
         <p id="dashboard-message" class="min-h-5 text-sm" role="status" aria-live="polite"></p>
       </section>
+
+      <dialog id="session-detail-dialog" aria-labelledby="session-detail-title" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-3xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-black/70">
+        <div class="p-6 sm:p-8">
+          <div class="mb-6 flex items-start justify-between gap-4">
+            <div>
+              <p class="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-cyan-300">Attendance details</p>
+              <h2 id="session-detail-title" class="text-2xl font-semibold">Session students</h2>
+              <p id="session-detail-meta" class="mt-2 text-sm text-slate-400"></p>
+            </div>
+            <button id="close-session-detail-button" type="button" class="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white">Close</button>
+          </div>
+          <p id="session-detail-message" class="py-8 text-center text-sm text-slate-400" role="status" aria-live="polite">Loading students…</p>
+          <div id="session-detail-table-wrap" class="hidden overflow-x-auto">
+            <table class="w-full min-w-[600px] text-left text-sm">
+              <thead class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th scope="col" class="pb-3 pr-4 font-medium">Full name</th>
+                  <th scope="col" class="pb-3 pr-4 font-medium">Matric number</th>
+                  <th scope="col" class="pb-3 font-medium">Check-in time</th>
+                </tr>
+              </thead>
+              <tbody id="session-detail-table-body" class="divide-y divide-slate-800/80"></tbody>
+            </table>
+          </div>
+          <div class="mt-6 flex justify-end">
+            <button id="download-session-csv-button" type="button" class="rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50">Download CSV</button>
+          </div>
+        </div>
+      </dialog>
     </main>
 
     <script type="module" src="./js/admin.js"></script>
