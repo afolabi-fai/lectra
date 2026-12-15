@@ -1,6 +1,5 @@
 import { auth, db } from "./firebase-config.js";
 import {
-  claimDeviceForSession,
   haversineDistanceMeters,
   isValidMatric,
   sanitizeMatric
@@ -32,6 +31,8 @@ const elements = {
   studentMatric: document.querySelector("#student-matric"),
   continueButton: document.querySelector("#continue-button"),
   attendanceMessage: document.querySelector("#attendance-message"),
+  confirmation: document.querySelector("#attendance-confirmation"),
+  checkInAnotherButton: document.querySelector("#check-in-another-button"),
   enrollmentPanel: document.querySelector("#enrollment-panel"),
   studentName: document.querySelector("#student-name"),
   startEnrollmentButton: document.querySelector("#start-enrollment-button"),
@@ -305,12 +306,7 @@ async function recordAttendance(descriptor, requireFaceMatch) {
     throw new Error(`Your location is about ${Math.round(distance)} m away; check-in is limited to ${radius} m.`);
   }
 
-  if (!claimDeviceForSession(sessionId, currentMatric)) {
-    throw new Error("This device is already locked to another matric number for this session.");
-  }
-
-  const attendanceId = `${sessionId}_${sanitizeMatric(currentMatric)}`;
-  const attendanceRef = doc(db, "attendance", attendanceId);
+  const attendanceRef = doc(db, "sessions", sessionId, "attendance", sanitizeMatric(currentMatric));
   try {
     await setDoc(attendanceRef, {
       sessionId,
@@ -330,6 +326,33 @@ async function recordAttendance(descriptor, requireFaceMatch) {
   setMessage(elements.cameraPrompt, `${Math.round(distance)} m from the classroom.`, "success");
   setMessage(elements.attendanceMessage, "Check-in recorded successfully.", "success");
   elements.enrollmentPanel.classList.add("hidden");
+  elements.matricForm.classList.add("hidden");
+  elements.confirmation.classList.remove("hidden");
+}
+
+function resetForAnotherStudent() {
+  stopCamera();
+  currentMatric = "";
+  currentStudent = null;
+  enrollmentSamples = [];
+  elements.matricForm.reset();
+  elements.studentName.value = "";
+  elements.studentName.required = false;
+  elements.studentName.closest("label").classList.remove("hidden");
+  elements.matricForm.classList.remove("hidden");
+  elements.confirmation.classList.add("hidden");
+  elements.enrollmentPanel.classList.add("hidden");
+  elements.startEnrollmentButton.classList.remove("hidden");
+  elements.startEnrollmentButton.disabled = false;
+  elements.captureAngleButton.classList.add("hidden");
+  elements.captureAngleButton.disabled = false;
+  elements.returningCheckinButton.classList.add("hidden");
+  elements.returningCheckinButton.disabled = false;
+  elements.cameraVideo.classList.add("hidden");
+  setMessage(elements.attendanceMessage, "");
+  setMessage(elements.cameraPrompt, "");
+  elements.studentMatric.disabled = !sessionAvailable;
+  elements.continueButton.disabled = !sessionAvailable;
 }
 
 async function saveNewStudentAndCheckIn() {
@@ -422,6 +445,7 @@ document.querySelector("#late-matric").addEventListener("input", (event) => form
 elements.startEnrollmentButton.addEventListener("click", handleStartEnrollment);
 elements.captureAngleButton.addEventListener("click", handleCaptureAngle);
 elements.returningCheckinButton.addEventListener("click", handleReturningCheckIn);
+elements.checkInAnotherButton.addEventListener("click", resetForAnotherStudent);
 elements.lateForm.addEventListener("submit", handleLateRequest);
 
 onAuthStateChanged(auth, async (user) => {

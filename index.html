@@ -40,6 +40,12 @@
             <button id="show-signup-button" type="button" role="tab" aria-selected="false" class="rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-400 transition hover:text-white">Create account</button>
           </div>
 
+          <section id="pending-approval-panel" class="mt-7 hidden rounded-2xl border border-amber-800/60 bg-amber-950/20 p-5" role="status" aria-live="polite">
+            <h3 class="text-lg font-semibold text-amber-200">Pending admin approval</h3>
+            <p id="approval-status-copy" class="mt-2 text-sm leading-6 text-amber-100/80">Your account is waiting for an administrator to approve access.</p>
+            <button id="pending-sign-out-button" type="button" class="mt-5 rounded-xl border border-amber-700/70 px-4 py-2.5 text-sm font-semibold text-amber-100 transition hover:bg-amber-900/40">Sign out</button>
+          </section>
+
           <form id="login-form" class="mt-6 space-y-4">
             <label for="login-email" class="block text-sm font-medium text-slate-300">Email
               <input id="login-email" name="email" type="email" autocomplete="username" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">

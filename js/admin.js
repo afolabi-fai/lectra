@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase-config.js";
 import { startIdleTimeout } from "./idle-timeout.js";
-import { resolveAttendeeNames } from "./attendance-data.js";
+import { resolveAttendeeNames, subscribeToSessionAttendance } from "./attendance-data.js";
 import { downloadCsv } from "./csv.js";
 import {
   createUserWithEmailAndPassword,
@@ -12,6 +12,7 @@ import {
 import {
   collection,
   collectionGroup,
+  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
@@ -19,6 +20,7 @@ import {
   runTransaction,
   serverTimestamp,
   Timestamp,
+  updateDoc,
   where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -51,6 +53,10 @@ const elements = {
   sessionsTableWrap: document.querySelector("#sessions-table-wrap"),
   sessionsTableBody: document.querySelector("#sessions-table-body"),
   sessionCount: document.querySelector("#session-count"),
+  lecturersMessage: document.querySelector("#lecturers-message"),
+  lecturersTableWrap: document.querySelector("#lecturers-table-wrap"),
+  lecturersTableBody: document.querySelector("#lecturers-table-body"),
+  lecturerCount: document.querySelector("#lecturer-count"),
   dashboardMessage: document.querySelector("#dashboard-message"),
   sessionDetailDialog: document.querySelector("#session-detail-dialog"),
   closeSessionDetailButton: document.querySelector("#close-session-detail-button"),
@@ -64,6 +70,7 @@ const elements = {
 
 const inviteToken = new URLSearchParams(window.location.search).get("invite");
 let activeSessionSubscription = null;
+let lecturerSubscription = null;
 let sessionCountSubscriptions = new Map();
 let sessionRecords = [];
 let attendeeCounts = new Map();
@@ -246,6 +253,108 @@ function renderSessions() {
   }
 }
 
+function lecturerStatus(data) {
+  return ["pending", "active", "suspended"].includes(data.status) ? data.status : "pending";
+}
+
+function renderLecturers(snapshot) {
+  const lecturers = snapshot.docs.map((entry) => ({
+    id: entry.id,
+    data: entry.data()
+  })).sort((left, right) => {
+    const statusOrder = Number(lecturerStatus(left.data) !== "pending")
+      - Number(lecturerStatus(right.data) !== "pending");
+    if (statusOrder !== 0) return statusOrder;
+    return (asDate(right.data.createdAt)?.getTime() || 0)
+      - (asDate(left.data.createdAt)?.getTime() || 0);
+  });
+
+  elements.lecturersTableBody.replaceChildren();
+  for (const lecturer of lecturers) {
+    const { id, data } = lecturer;
+    const status = lecturerStatus(data);
+    const row = document.createElement("tr");
+    appendCell(row, String(data.name || "—"));
+    appendCell(row, String(data.email || "—"));
+    const statusCell = appendCell(row, "");
+    const badge = document.createElement("span");
+    badge.className = status === "active"
+      ? "rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
+      : status === "pending"
+        ? "rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200"
+        : "rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300";
+    badge.textContent = status[0].toUpperCase() + status.slice(1);
+    statusCell.append(badge);
+
+    const actions = document.createElement("td");
+    actions.className = "py-3 align-middle";
+    const actionGroup = document.createElement("div");
+    actionGroup.className = "flex flex-wrap gap-2";
+    const statusButton = document.createElement("button");
+    statusButton.type = "button";
+    statusButton.className = status === "active"
+      ? "rounded-lg border border-amber-800/70 px-3 py-2 text-sm font-semibold text-amber-200 transition hover:bg-amber-950/40"
+      : "rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500";
+    statusButton.textContent = status === "active" ? "Deactivate" : status === "pending" ? "Approve" : "Activate";
+    statusButton.addEventListener("click", async () => {
+      statusButton.disabled = true;
+      try {
+        const changes = status === "active"
+          ? { status: "suspended" }
+          : { status: "active", approvedBy: auth.currentUser.uid, approvedAt: serverTimestamp() };
+        await updateDoc(doc(db, "lecturers", id), changes);
+      } catch (error) {
+        setMessage(elements.dashboardMessage, `Could not update lecturer access: ${getErrorMessage(error)}`, "error");
+      } finally {
+        statusButton.disabled = false;
+      }
+    });
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "rounded-lg border border-rose-900/70 px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/10";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", async () => {
+      if (!window.confirm(`Delete the lecturer profile for ${data.name || data.email || id}?`)) return;
+      deleteButton.disabled = true;
+      try {
+        await deleteDoc(doc(db, "lecturers", id));
+      } catch (error) {
+        setMessage(elements.dashboardMessage, `Could not delete lecturer profile: ${getErrorMessage(error)}`, "error");
+      } finally {
+        deleteButton.disabled = false;
+      }
+    });
+    actionGroup.append(statusButton, deleteButton);
+    actions.append(actionGroup);
+    row.append(actions);
+    elements.lecturersTableBody.append(row);
+  }
+
+  elements.lecturerCount.textContent = `${lecturers.length} ${lecturers.length === 1 ? "account" : "accounts"}`;
+  if (lecturers.length === 0) {
+    hide(elements.lecturersTableWrap);
+    setMessage(elements.lecturersMessage, "No lecturer accounts or access requests found.");
+    show(elements.lecturersMessage);
+    return;
+  }
+  hide(elements.lecturersMessage);
+  show(elements.lecturersTableWrap);
+}
+
+function subscribeToLecturers() {
+  if (lecturerSubscription) lecturerSubscription();
+  elements.lecturerCount.textContent = "Loading…";
+  setMessage(elements.lecturersMessage, "Loading lecturer accounts…");
+  show(elements.lecturersMessage);
+  hide(elements.lecturersTableWrap);
+  lecturerSubscription = onSnapshot(collection(db, "lecturers"), renderLecturers, (error) => {
+    elements.lecturerCount.textContent = "Unavailable";
+    setMessage(elements.lecturersMessage, `Could not load lecturer accounts: ${getErrorMessage(error)}`, "error");
+    show(elements.lecturersMessage);
+    hide(elements.lecturersTableWrap);
+  });
+}
+
 function stopSessionCountSubscriptions() {
   sessionCountSubscriptions.forEach((unsubscribe) => unsubscribe());
   sessionCountSubscriptions.clear();
@@ -254,18 +363,16 @@ function stopSessionCountSubscriptions() {
 
 function subscribeToSessionCount(session) {
   if (sessionCountSubscriptions.has(session.id)) return;
-  const unsubscribe = onSnapshot(query(
-    collection(db, "attendance"),
-    where("sessionId", "==", session.id)
-  ), (snapshot) => {
-    attendeeCounts.set(session.id, String(snapshot.size));
-    renderSessions();
-  }, (error) => {
-    attendeeCounts.set(session.id, "Unavailable");
-    renderSessions();
-    setMessage(elements.sessionsMessage, `Could not load student count: ${getErrorMessage(error)}`, "error");
-    show(elements.sessionsMessage);
-  });
+  const unsubscribe = subscribeToSessionAttendance(db, session.id, (records) => {
+      attendeeCounts.set(session.id, String(records.length));
+      renderSessions();
+    },
+    (error) => {
+      attendeeCounts.set(session.id, "Unavailable");
+      renderSessions();
+      setMessage(elements.sessionsMessage, `Could not load student count: ${getErrorMessage(error)}`, "error");
+      show(elements.sessionsMessage);
+    });
   sessionCountSubscriptions.set(session.id, unsubscribe);
 }
 
@@ -324,52 +431,53 @@ function openSessionDetails(session) {
   elements.downloadSessionCsvButton.disabled = true;
   elements.sessionDetailDialog.showModal();
 
-  detailSubscription = onSnapshot(query(
-    collection(db, "attendance"),
-    where("sessionId", "==", session.id)
-  ), async (snapshot) => {
-    const snapshotVersion = ++detailSnapshotVersion;
-    try {
-      const records = snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
-      const resolvedRecords = await resolveAttendeeNames(db, records);
-      if (detailSession?.id !== session.id || snapshotVersion !== detailSnapshotVersion) return;
-      detailAttendees = resolvedRecords;
-      elements.sessionDetailTableBody.replaceChildren();
-      elements.downloadSessionCsvButton.disabled = false;
-      if (resolvedRecords.length === 0) {
+  detailSubscription = subscribeToSessionAttendance(
+    db,
+    session.id,
+    async (records) => {
+      const snapshotVersion = ++detailSnapshotVersion;
+      try {
+        const resolvedRecords = await resolveAttendeeNames(db, records);
+        if (detailSession?.id !== session.id || snapshotVersion !== detailSnapshotVersion) return;
+        detailAttendees = resolvedRecords;
+        elements.sessionDetailTableBody.replaceChildren();
+        elements.downloadSessionCsvButton.disabled = false;
+        if (resolvedRecords.length === 0) {
+          hide(elements.sessionDetailTableWrap);
+          show(elements.sessionDetailMessage);
+          setMessage(elements.sessionDetailMessage, "No students have checked in yet.");
+          return;
+        }
+
+        resolvedRecords.sort((left, right) => (
+          (asDate(right.data.createdAt)?.getTime() || 0)
+          - (asDate(left.data.createdAt)?.getTime() || 0)
+        ));
+        resolvedRecords.forEach(({ data }) => {
+          const row = document.createElement("tr");
+          appendCell(row, String(data.fullName || "—"));
+          appendCell(row, String(data.matric || "—"));
+          appendCell(row, formatDate(data.createdAt));
+          elements.sessionDetailTableBody.append(row);
+        });
+        hide(elements.sessionDetailMessage);
+        show(elements.sessionDetailTableWrap);
+      } catch (error) {
+        if (detailSession?.id !== session.id || snapshotVersion !== detailSnapshotVersion) return;
+        elements.downloadSessionCsvButton.disabled = true;
         hide(elements.sessionDetailTableWrap);
         show(elements.sessionDetailMessage);
-        setMessage(elements.sessionDetailMessage, "No students have checked in yet.");
-        return;
+        setMessage(elements.sessionDetailMessage, `Could not load student details: ${getErrorMessage(error)}`, "error");
       }
-
-      resolvedRecords.sort((left, right) => (
-        (asDate(right.data.createdAt)?.getTime() || 0)
-        - (asDate(left.data.createdAt)?.getTime() || 0)
-      ));
-      resolvedRecords.forEach(({ data }) => {
-        const row = document.createElement("tr");
-        appendCell(row, String(data.fullName || "—"));
-        appendCell(row, String(data.matric || "—"));
-        appendCell(row, formatDate(data.createdAt));
-        elements.sessionDetailTableBody.append(row);
-      });
-      hide(elements.sessionDetailMessage);
-      show(elements.sessionDetailTableWrap);
-    } catch (error) {
-      if (detailSession?.id !== session.id || snapshotVersion !== detailSnapshotVersion) return;
+    },
+    (error) => {
+      if (detailSession?.id !== session.id) return;
       elements.downloadSessionCsvButton.disabled = true;
       hide(elements.sessionDetailTableWrap);
       show(elements.sessionDetailMessage);
-      setMessage(elements.sessionDetailMessage, `Could not load student details: ${getErrorMessage(error)}`, "error");
+      setMessage(elements.sessionDetailMessage, `Could not load students: ${getErrorMessage(error)}`, "error");
     }
-  }, (error) => {
-    if (detailSession?.id !== session.id) return;
-    elements.downloadSessionCsvButton.disabled = true;
-    hide(elements.sessionDetailTableWrap);
-    show(elements.sessionDetailMessage);
-    setMessage(elements.sessionDetailMessage, `Could not load students: ${getErrorMessage(error)}`, "error");
-  });
+  );
 }
 
 function downloadDetailCsv() {
@@ -556,6 +664,10 @@ async function checkAdmin(user) {
     sessionStatusTimer = null;
   }
   stopSessionCountSubscriptions();
+  if (lecturerSubscription) {
+    lecturerSubscription();
+    lecturerSubscription = null;
+  }
   sessionRecords = [];
   if (elements.sessionDetailDialog.open) {
     elements.sessionDetailDialog.close();
@@ -611,6 +723,7 @@ async function checkAdmin(user) {
     show(elements.lecturerDashboardLink);
     hide(elements.dashboardMessage);
     show(elements.signOutButton);
+    subscribeToLecturers();
     subscribeToSessions();
   } catch (error) {
     if (checkVersion !== authCheckVersion || auth.currentUser?.uid !== user.uid) return;

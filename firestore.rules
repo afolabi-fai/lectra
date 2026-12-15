@@ -20,6 +20,14 @@ service cloud.firestore {
       return parts[0] + '-' + parts[1];
     }
 
+    function legacyAttendancePath(sessionId, matric) {
+      return /databases/$(database)/documents/attendance/$(sessionId + '_' + sanitizedMatric(matric));
+    }
+
+    function sessionAttendancePath(sessionId, matric) {
+      return /databases/$(database)/documents/sessions/$(sessionId)/attendance/$(sanitizedMatric(matric));
+    }
+
     function validInvite(token) {
       let invitePath = /databases/$(database)/documents/invites/$(token);
       return token is string
@@ -110,6 +118,33 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /lecturers/{lecturerUid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == lecturerUid);
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && request.auth.uid == lecturerUid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'name', 'email', 'status', 'createdAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == lecturerUid
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'email']));
+      allow delete: if isAdmin();
+    }
+
     match /students/{studentId} {
       allow get: if signedIn();
       allow list: if false;
@@ -143,7 +178,10 @@ service cloud.firestore {
         || (signedIn() && resource.data.ownerUid == request.auth.uid)
         || (resource.data.expiresAt is timestamp
           && request.time < resource.data.expiresAt);
-      allow create: if signedIn()
+      allow create: if (isAdmin()
+        || (signedIn()
+          && exists(/databases/$(database)/documents/lecturers/$(request.auth.uid))
+          && get(/databases/$(database)/documents/lecturers/$(request.auth.uid)).data.status == 'active'))
         && request.resource.data.keys().hasOnly([
           'courseCode', 'durationMinutes', 'location', 'radiusMeters',
           'status', 'ownerUid', 'ownerName', 'createdAt',
@@ -256,6 +294,32 @@ service cloud.firestore {
           && request.resource.data.longitude is number
           && request.resource.data.longitude >= -180
           && request.resource.data.longitude <= 180
+          && !exists(legacyAttendancePath(sessionId, request.resource.data.matric))
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /attendance/{matricId} {
+        allow read: if canReadSession(sessionId);
+        allow create: if acceptsAttendance(sessionId)
+          && request.resource.data.keys().hasOnly([
+            'sessionId', 'matric', 'fullName', 'latitude', 'longitude', 'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'sessionId', 'matric', 'fullName', 'latitude', 'longitude', 'createdAt'
+          ])
+          && request.resource.data.sessionId == sessionId
+          && validMatric(request.resource.data.matric)
+          && matricId == sanitizedMatric(request.resource.data.matric)
+          && request.resource.data.fullName is string
+          && request.resource.data.fullName.size() > 0
+          && request.resource.data.fullName.size() <= 100
+          && request.resource.data.latitude is number
+          && request.resource.data.latitude >= -90
+          && request.resource.data.latitude <= 90
+          && request.resource.data.longitude is number
+          && request.resource.data.longitude >= -180
+          && request.resource.data.longitude <= 180
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
@@ -322,7 +386,11 @@ service cloud.firestore {
         && request.resource.data.longitude <= 180
         && request.resource.data.createdAt == request.time
         && attendanceId == request.resource.data.sessionId + '_'
-          + sanitizedMatric(request.resource.data.matric);
+          + sanitizedMatric(request.resource.data.matric)
+        && !exists(sessionAttendancePath(
+          request.resource.data.sessionId,
+          request.resource.data.matric
+        ));
 
       allow get, list: if resource.data.sessionId is string
         && canReadSession(resource.data.sessionId);

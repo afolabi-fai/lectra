@@ -1,7 +1,11 @@
 import { auth, db } from "./firebase-config.js";
 import { haversineDistanceMeters } from "./security.js";
 import { startIdleTimeout } from "./idle-timeout.js";
-import { resolveAttendeeNames } from "./attendance-data.js";
+import {
+  getSessionAttendance,
+  resolveAttendeeNames,
+  subscribeToSessionAttendance
+} from "./attendance-data.js";
 import { downloadCsv } from "./csv.js";
 import {
   onAuthStateChanged,
@@ -151,11 +155,7 @@ function safeFilename(value) {
 }
 
 async function downloadSessionCsv(sessionId, courseCode) {
-  const snapshot = await getDocs(query(
-    collection(db, "attendance"),
-    where("sessionId", "==", sessionId)
-  ));
-  const records = snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
+  const records = await getSessionAttendance(db, sessionId);
   const resolvedRecords = await resolveAttendeeNames(db, records);
   resolvedRecords.sort((left, right) => (
     (asDate(right.data.createdAt)?.getTime() || 0)
@@ -262,11 +262,8 @@ function renderSessionHistory(snapshot) {
     row.append(actions);
     elements.historyTableBody.append(row);
 
-    const subscription = onSnapshot(query(
-      collection(db, "attendance"),
-      where("sessionId", "==", session.id)
-    ), (attendanceSnapshot) => {
-      countCell.textContent = String(attendanceSnapshot.size);
+    const subscription = subscribeToSessionAttendance(db, session.id, (records) => {
+      countCell.textContent = String(records.length);
     }, (error) => {
       countCell.textContent = "Unavailable";
       setMessage(elements.historyMessage, `Could not load student count: ${errorMessage(error)}`, "error");
@@ -514,12 +511,8 @@ function startSessionListeners(sessionId) {
     displayAccessError(`Could not load session: ${errorMessage(error)}`);
   });
 
-  unsubscribeAttendees = onSnapshot(query(
-    collection(db, "attendance"),
-    where("sessionId", "==", sessionId)
-  ), async (snapshot) => {
+  unsubscribeAttendees = subscribeToSessionAttendance(db, sessionId, async (records) => {
     const version = ++attendeeSnapshotVersion;
-    const records = snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
     elements.attendeeCount.textContent = `${records.length} ${records.length === 1 ? "attendee" : "attendees"}`;
     try {
       const resolvedRecords = await resolveAttendeeNames(db, records);
@@ -813,6 +806,22 @@ function exportAttendance() {
 }
 
 async function setupSignedInDashboard(user) {
+  let adminSnapshot;
+  let lecturerSnapshot = null;
+  try {
+    adminSnapshot = await getDoc(doc(db, "admins", user.uid));
+    if (!adminSnapshot.exists()) {
+      lecturerSnapshot = await getDoc(doc(db, "lecturers", user.uid));
+      if (!lecturerSnapshot.exists() || lecturerSnapshot.data().status !== "active") {
+        if (auth.currentUser?.uid === user.uid) window.location.replace("/");
+        return;
+      }
+    }
+  } catch (error) {
+    displayAccessError(`Could not verify lecturer access: ${errorMessage(error)}`);
+    return;
+  }
+
   currentUser = user;
   elements.userName.textContent = user.displayName || user.email || "";
   show(elements.userName);
@@ -825,26 +834,17 @@ async function setupSignedInDashboard(user) {
   hide(elements.adminLink);
   elements.headerContext.textContent = "Attendance workspace";
   subscribeToSessionHistory(user);
-  try {
-    const adminSnapshot = await getDoc(doc(db, "admins", user.uid));
-    if (auth.currentUser?.uid === user.uid && adminSnapshot.exists()) {
-      show(elements.adminLink);
-    } else {
-      hide(elements.adminLink);
-    }
-  } catch (error) {
-    hide(elements.adminLink);
-    setMessage(elements.createMessage, `Could not verify admin access: ${errorMessage(error)}`, "error");
-  }
+  if (auth.currentUser?.uid === user.uid && adminSnapshot.exists()) show(elements.adminLink);
+  else hide(elements.adminLink);
 
   try {
     const profile = await getDoc(doc(db, "users", user.uid));
-    if (profile.exists()) {
-      const fullName = profile.data().fullName;
-      if (fullName) {
-        elements.userName.textContent = fullName;
-        elements.welcomeCopy.textContent = `Welcome, ${fullName}. Create a location-aware session and follow check-ins live.`;
-      }
+    const fullName = profile.exists()
+      ? profile.data().fullName
+      : lecturerSnapshot?.data().name;
+    if (fullName) {
+      elements.userName.textContent = fullName;
+      elements.welcomeCopy.textContent = `Welcome, ${fullName}. Create a location-aware session and follow check-ins live.`;
     }
   } catch (error) {
     setMessage(elements.createMessage, `Could not load your profile: ${errorMessage(error)}`, "error");

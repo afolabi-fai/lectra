@@ -36,6 +36,11 @@
             <button id="continue-button" type="submit" class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Continue</button>
           </form>
           <p id="attendance-message" class="mt-4 min-h-5 text-sm" role="status" aria-live="polite"></p>
+          <section id="attendance-confirmation" class="mt-6 hidden rounded-2xl border border-emerald-800/60 bg-emerald-950/20 p-5" role="status" aria-live="polite">
+            <h2 class="text-xl font-semibold text-emerald-200">Attendance confirmed</h2>
+            <p class="mt-2 text-sm leading-6 text-emerald-100/80">Your check-in has been recorded for this session.</p>
+            <button id="check-in-another-button" type="button" class="mt-5 w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400">Check in another student on this device</button>
+          </section>
 
           <section id="enrollment-panel" class="hidden mt-7 space-y-4 border-t border-slate-800 pt-6">
             <div>

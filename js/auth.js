@@ -4,13 +4,14 @@ import {
   deleteUser,
   onAuthStateChanged,
   sendPasswordResetEmail,
-  signInWithEmailAndPassword
+  signInWithEmailAndPassword,
+  signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   doc,
   getDoc,
   serverTimestamp,
-  setDoc
+  writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const elements = {
@@ -25,7 +26,10 @@ const elements = {
   resetButton: document.querySelector("#forgot-password-button"),
   signupButton: document.querySelector("#signup-submit-button"),
   timeoutNotice: document.querySelector("#timeout-notice"),
-  message: document.querySelector("#auth-message")
+  message: document.querySelector("#auth-message"),
+  pendingPanel: document.querySelector("#pending-approval-panel"),
+  approvalStatusCopy: document.querySelector("#approval-status-copy"),
+  pendingSignOutButton: document.querySelector("#pending-sign-out-button")
 };
 
 let signupInProgress = false;
@@ -55,6 +59,10 @@ function errorMessage(error) {
 
 function showMode(mode) {
   const isSignup = mode === "signup";
+  elements.pendingPanel.classList.add("hidden");
+  elements.loginTab.parentElement.classList.remove("hidden");
+  elements.loginButton.disabled = false;
+  elements.signupButton.disabled = false;
   elements.title.textContent = isSignup ? "Create your account" : "Welcome back";
   elements.description.textContent = isSignup
     ? "Join Lectra as a lecturer or course representative."
@@ -123,7 +131,31 @@ function routeAuthenticatedUser(user) {
     try {
       const adminSnapshot = await getDoc(doc(db, "admins", user.uid));
       if (auth.currentUser?.uid !== user.uid) return;
-      window.location.replace(adminSnapshot.exists() ? "/admin" : "/dashboard");
+      if (adminSnapshot.exists()) {
+        window.location.replace("/admin");
+        return;
+      }
+
+      const lecturerSnapshot = await getDoc(doc(db, "lecturers", user.uid));
+      if (auth.currentUser?.uid !== user.uid) return;
+      if (lecturerSnapshot.exists() && lecturerSnapshot.data().status === "active") {
+        window.location.replace("/dashboard");
+        return;
+      }
+
+      elements.loginForm.classList.add("hidden");
+      elements.signupForm.classList.add("hidden");
+      elements.loginTab.parentElement.classList.add("hidden");
+      elements.title.textContent = "Account access";
+      elements.description.textContent = "Your account cannot access the lecturer dashboard yet.";
+      const status = lecturerSnapshot.exists() ? lecturerSnapshot.data().status : "not submitted";
+      elements.approvalStatusCopy.textContent = status === "suspended"
+        ? "Your lecturer account is suspended. Contact an administrator if you believe this is a mistake."
+        : status === "pending"
+          ? "Your account is waiting for an administrator to approve access."
+          : "Your account is awaiting admin approval. Contact an administrator if you need help.";
+      elements.pendingPanel.classList.remove("hidden");
+      setMessage("");
     } catch (error) {
       if (auth.currentUser?.uid !== user.uid) return;
       setMessage(`Could not check your account access: ${errorMessage(error)}`, "error");
@@ -154,14 +186,24 @@ async function handleSignup(event) {
   let credential;
   try {
     credential = await createUserWithEmailAndPassword(auth, email, password);
-    await setDoc(doc(db, "users", credential.user.uid), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "users", credential.user.uid), {
       fullName,
       email: credential.user.email,
       role,
       createdAt: serverTimestamp()
     });
+    batch.set(doc(db, "lecturers", credential.user.uid), {
+      uid: credential.user.uid,
+      name: fullName,
+      email: credential.user.email,
+      status: "pending",
+      createdAt: serverTimestamp()
+    });
+    await batch.commit();
     signupInProgress = false;
-    window.location.assign("/dashboard");
+    elements.signupButton.disabled = false;
+    await routeAuthenticatedUser(credential.user);
   } catch (error) {
     let message = errorMessage(error);
     if (credential?.user) {
@@ -182,6 +224,20 @@ elements.signupTab.addEventListener("click", () => showMode("signup"));
 elements.loginForm.addEventListener("submit", handleLogin);
 elements.resetButton.addEventListener("click", handlePasswordReset);
 elements.signupForm.addEventListener("submit", handleSignup);
+elements.pendingSignOutButton.addEventListener("click", async () => {
+  elements.pendingSignOutButton.disabled = true;
+  try {
+    await signOut(auth);
+    elements.pendingPanel.classList.add("hidden");
+    elements.loginTab.parentElement.classList.remove("hidden");
+    elements.loginForm.classList.remove("hidden");
+    showMode("login");
+  } catch (error) {
+    setMessage(errorMessage(error), "error");
+  } finally {
+    elements.pendingSignOutButton.disabled = false;
+  }
+});
 
 onAuthStateChanged(auth, (user) => {
   if (user && !user.isAnonymous && !signupInProgress && !timeoutRequested) {

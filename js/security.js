@@ -55,20 +55,3 @@ export function haversineDistanceMeters(pointA, pointB) {
     )
   );
 }
-
-export function claimDeviceForSession(sessionId, matric) {
-  if (typeof sessionId !== "string" || sessionId.length === 0) {
-    throw new TypeError("Session ID must be a non-empty string.");
-  }
-
-  const sanitizedMatric = sanitizeMatric(matric);
-  const storageKey = `lectra:attendance-device-lock:${sessionId}`;
-  const existingMatric = window.localStorage.getItem(storageKey);
-
-  if (existingMatric !== null) {
-    return existingMatric === sanitizedMatric;
-  }
-
-  window.localStorage.setItem(storageKey, sanitizedMatric);
-  return true;
-}
