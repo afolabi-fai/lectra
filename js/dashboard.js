@@ -218,8 +218,8 @@ function renderSessionHistory(snapshot) {
     const statusCell = appendCell(row, "");
     const badge = document.createElement("span");
     badge.className = status === "Active"
-      ? "rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
-      : "rounded-full bg-slate-700/70 px-2.5 py-1 text-xs font-medium text-slate-300";
+      ? "whitespace-nowrap rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
+      : "whitespace-nowrap rounded-full bg-slate-700/70 px-2.5 py-1 text-xs font-medium text-slate-300";
     badge.textContent = status;
     statusCell.append(badge);
 
@@ -230,7 +230,7 @@ function renderSessionHistory(snapshot) {
     actionGroup.className = "flex flex-wrap gap-2";
     const viewButton = document.createElement("button");
     viewButton.type = "button";
-    viewButton.className = "rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-indigo-400 hover:text-white";
+    viewButton.className = "whitespace-nowrap rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-indigo-400 hover:text-white";
     viewButton.textContent = "View Students";
     viewButton.addEventListener("click", async () => {
       try {
@@ -244,7 +244,7 @@ function renderSessionHistory(snapshot) {
     });
     const downloadButton = document.createElement("button");
     downloadButton.type = "button";
-    downloadButton.className = "rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600";
+    downloadButton.className = "whitespace-nowrap rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600";
     downloadButton.textContent = "Download CSV";
     downloadButton.addEventListener("click", async () => {
       downloadButton.disabled = true;
@@ -316,7 +316,7 @@ function setTab(tab) {
 
 function appendCell(row, value, className = "") {
   const cell = document.createElement("td");
-  cell.className = `py-4 pr-4 align-middle text-slate-300 ${className}`.trim();
+  cell.className = `px-3 py-3 align-middle text-slate-300 sm:px-4 sm:py-4 ${className}`.trim();
   cell.textContent = value;
   row.append(cell);
   return cell;
@@ -363,10 +363,10 @@ function renderAttendees() {
     const statusCell = appendCell(row, "");
     const badge = document.createElement("span");
     badge.className = gps.verified
-      ? "rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
+      ? "whitespace-nowrap rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
       : gps.label === "Out of Range"
-        ? "rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300"
-        : "rounded-full bg-slate-700/70 px-2.5 py-1 text-xs font-medium text-slate-300";
+        ? "whitespace-nowrap rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300"
+        : "whitespace-nowrap rounded-full bg-slate-700/70 px-2.5 py-1 text-xs font-medium text-slate-300";
     badge.textContent = gps.label;
     statusCell.append(badge);
     elements.attendeesTableBody.append(row);
@@ -415,15 +415,15 @@ function renderLateRequests() {
 
     if (record.data.status === "pending") {
       const actions = document.createElement("div");
-      actions.className = "flex shrink-0 gap-2";
+      actions.className = "flex w-full flex-col gap-2 sm:w-auto sm:flex-row";
       const approve = document.createElement("button");
       approve.type = "button";
-      approve.className = "rounded-lg bg-emerald-600/20 px-3 py-2 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-600/30 disabled:opacity-50";
+      approve.className = "w-full whitespace-nowrap rounded-lg bg-emerald-600/20 px-3 py-2 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-600/30 disabled:opacity-50 sm:w-auto";
       approve.textContent = "Approve";
       approve.addEventListener("click", () => reviewLateRequest(record.id, "approved", approve, reject));
       const reject = document.createElement("button");
       reject.type = "button";
-      reject.className = "rounded-lg bg-rose-600/15 px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-600/25 disabled:opacity-50";
+      reject.className = "w-full whitespace-nowrap rounded-lg bg-rose-600/15 px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-600/25 disabled:opacity-50 sm:w-auto";
       reject.textContent = "Reject";
       reject.addEventListener("click", () => reviewLateRequest(record.id, "rejected", approve, reject));
       actions.append(approve, reject);
@@ -469,8 +469,8 @@ function updateSessionHeader() {
   elements.courseLabel.textContent = currentSession.courseCode || "Course session";
   elements.sessionStatus.textContent = ended ? "Ended" : "Active";
   elements.sessionStatus.className = ended
-    ? "rounded-full bg-slate-700/70 px-3 py-1 text-xs font-semibold text-slate-300"
-    : "rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300";
+    ? "whitespace-nowrap rounded-full bg-slate-700/70 px-3 py-1 text-xs font-semibold text-slate-300"
+    : "whitespace-nowrap rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300";
   const closingTime = formatDate(currentSession.attendanceClosesAt);
   elements.sessionMeta.textContent = `Started ${formatDate(currentSession.createdAt)} · Attendance closes ${closingTime} · ${currentSession.radiusMeters} m GPS radius`;
   elements.endSessionButton.classList.toggle("hidden", ended);

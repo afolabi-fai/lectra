@@ -1,20 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="overflow-x-hidden">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#111827">
     <title>Lectra | Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="./css/responsive.css">
   </head>
-  <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+  <body class="min-h-screen overflow-x-hidden bg-slate-950 text-slate-100 antialiased">
     <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
       <div class="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-indigo-600/20 blur-3xl"></div>
       <div class="absolute -right-32 top-1/3 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
     </div>
-    <main class="relative mx-auto max-w-7xl px-5 py-7 sm:px-8 lg:py-10">
-      <header class="mb-9 flex items-center justify-between gap-4">
+    <main class="relative mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:py-10">
+      <header class="mb-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <a href="/" class="flex items-center gap-3" aria-label="Lectra home">
           <span class="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-500 text-xl font-black text-white shadow-lg shadow-indigo-950/50">L</span>
           <span>
@@ -22,10 +23,10 @@
             <span id="header-context" class="block text-xs text-slate-400">Attendance workspace</span>
           </span>
         </a>
-        <div class="flex items-center gap-3">
-          <a id="admin-panel-link" href="/admin" class="hidden rounded-xl border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white">Admin Panel</a>
+        <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <a id="admin-panel-link" href="/admin" class="hidden min-h-[42px] w-full rounded-xl border border-slate-700 px-3 py-3 text-center text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white sm:w-auto">Admin Panel</a>
           <span id="user-name" class="hidden max-w-48 truncate text-sm text-slate-400 sm:inline"></span>
-          <button id="sign-out-button" type="button" class="hidden rounded-xl border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 transition hover:border-slate-500 hover:text-white">Sign out</button>
+          <button id="sign-out-button" type="button" class="hidden w-full rounded-xl border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 transition hover:border-slate-500 hover:text-white sm:w-auto">Sign out</button>
         </div>
       </header>
 
@@ -39,7 +40,7 @@
       <section id="dashboard-content" class="hidden">
         <div class="mb-8">
           <p class="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-indigo-300">Course attendance</p>
-          <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Your dashboard</h1>
+          <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">Your dashboard</h1>
           <p id="welcome-copy" class="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Create a location-aware session and follow check-ins live.</p>
         </div>
 
@@ -49,21 +50,21 @@
             <h2 class="text-xl font-semibold">Start attendance</h2>
             <p class="mt-1 text-sm leading-6 text-slate-400">Set a course code, session duration, and the classroom location. Attendance is checked within 150 metres.</p>
           </div>
-          <form id="create-session-form" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_0.8fr_1fr_auto] lg:items-end">
+          <form id="create-session-form" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_0.8fr_1fr_auto] lg:items-end">
             <label for="course-code" class="block text-sm font-medium text-slate-300">Course code
-              <input id="course-code" name="courseCode" type="text" maxlength="30" required placeholder="PUH 301" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="course-code" name="courseCode" type="text" maxlength="30" required placeholder="PUH 301" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
             </label>
             <label for="duration-minutes" class="block text-sm font-medium text-slate-300">Duration (minutes)
-              <input id="duration-minutes" name="durationMinutes" type="number" min="1" max="240" step="1" value="60" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="duration-minutes" name="durationMinutes" type="number" min="1" max="240" step="1" value="60" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
             </label>
             <div>
               <p class="text-sm font-medium text-slate-300">Classroom location</p>
-              <button id="capture-location-button" type="button" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-left text-sm font-medium text-slate-200 transition hover:border-indigo-400">
+              <button id="capture-location-button" type="button" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-left text-base font-medium text-slate-200 transition hover:border-indigo-400 sm:text-sm">
                 <span id="location-button-label">Capture current GPS</span>
               </button>
               <p id="location-status" class="mt-2 min-h-5 text-xs text-slate-500" aria-live="polite">Required before starting the session.</p>
             </div>
-            <button id="create-session-button" type="submit" class="rounded-xl bg-indigo-500 px-5 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Start session</button>
+            <button id="create-session-button" type="submit" class="w-full rounded-xl bg-indigo-500 px-5 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">Start session</button>
           </form>
           <p id="create-session-message" class="mt-4 min-h-5 text-sm" role="status" aria-live="polite"></p>
         </section>
@@ -78,7 +79,7 @@
             <span id="session-history-count" class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs font-medium text-slate-300">Loading…</span>
           </div>
           <p id="session-history-message" class="py-8 text-center text-sm text-slate-400" role="status" aria-live="polite">Loading session history…</p>
-          <div id="session-history-table-wrap" class="hidden overflow-x-auto">
+          <div id="session-history-table-wrap" class="hidden min-w-0 w-full overflow-x-auto">
             <table class="w-full min-w-[720px] text-left text-sm">
               <thead class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
@@ -106,30 +107,30 @@
                 </div>
                 <p id="session-meta" class="mt-2 text-sm text-slate-400"></p>
               </div>
-              <div class="flex flex-wrap gap-2">
+              <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <label for="export-format" class="sr-only">Attendance file format</label>
-                <select id="export-format" class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-indigo-400">
+                <select id="export-format" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-slate-200 outline-none focus:border-indigo-400 sm:w-auto sm:text-sm">
                   <option value="xlsx">Excel (.xlsx)</option>
                   <option value="csv">CSV (.csv)</option>
                 </select>
-                <button id="download-attendance-button" type="button" class="rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-indigo-400 hover:text-white">Download attendance</button>
-                <button id="end-session-button" type="button" class="hidden rounded-xl border border-rose-900/70 px-4 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/10">End session</button>
+                <button id="download-attendance-button" type="button" class="w-full whitespace-nowrap rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-indigo-400 hover:text-white sm:w-auto">Download attendance</button>
+                <button id="end-session-button" type="button" class="hidden w-full rounded-xl border border-rose-900/70 px-4 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/10 sm:w-auto">End session</button>
               </div>
             </div>
 
-            <div class="mt-6 grid gap-4 lg:grid-cols-2">
+            <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
               <div class="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                 <label for="student-link" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Student attendance link</label>
                 <div class="mt-2 flex gap-2">
-                  <input id="student-link" type="text" readonly class="min-w-0 flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none">
-                  <button id="copy-student-link-button" type="button" class="shrink-0 rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600">Copy</button>
+                  <input id="student-link" type="text" readonly class="min-w-0 flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-base text-slate-200 outline-none sm:text-sm">
+                  <button id="copy-student-link-button" type="button" class="shrink-0 whitespace-nowrap rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600">Copy</button>
                 </div>
               </div>
               <div id="delegate-link-panel" class="rounded-2xl border border-amber-900/40 bg-amber-950/10 p-4">
                 <label for="delegate-link" class="text-xs font-semibold uppercase tracking-wider text-amber-200">Course rep delegate link</label>
                 <div class="mt-2 flex gap-2">
-                  <input id="delegate-link" type="text" readonly class="min-w-0 flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none">
-                  <button id="copy-delegate-link-button" type="button" class="shrink-0 rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600">Copy</button>
+                  <input id="delegate-link" type="text" readonly class="min-w-0 flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-base text-slate-200 outline-none sm:text-sm">
+                  <button id="copy-delegate-link-button" type="button" class="shrink-0 whitespace-nowrap rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600">Copy</button>
                 </div>
                 <p class="mt-2 text-xs leading-5 text-amber-100/70">This link contains a private capability token. Anyone with it can end the session and approve late requests, so share it only with a trusted course rep.</p>
               </div>
@@ -152,7 +153,7 @@
             </div>
             <section id="attendees-view" role="tabpanel">
               <p id="attendees-message" class="py-8 text-center text-sm text-slate-400" role="status" aria-live="polite">Waiting for attendees…</p>
-              <div id="attendees-table-wrap" class="hidden overflow-x-auto">
+              <div id="attendees-table-wrap" class="hidden min-w-0 w-full overflow-x-auto">
                 <table class="w-full min-w-[690px] text-left text-sm">
                   <thead class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
                     <tr>

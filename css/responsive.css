@@ -1,0 +1,17 @@
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+button {
+  min-height: 42px;
+}
+
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

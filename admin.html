@@ -1,21 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="overflow-x-hidden">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#111827">
     <title>Lectra | Admin</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <link rel="stylesheet" href="./css/responsive.css">
   </head>
-  <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+  <body class="min-h-screen overflow-x-hidden bg-slate-950 text-slate-100 antialiased">
     <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
       <div class="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-indigo-600/20 blur-3xl"></div>
       <div class="absolute -right-32 top-1/3 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
     </div>
 
-    <main class="relative mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-12">
-      <header class="mb-10 flex items-center justify-between gap-4">
+    <main class="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
+      <header class="mb-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <a href="/" class="flex items-center gap-3" aria-label="Lectra home">
           <span class="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-500 text-xl font-black text-white shadow-lg shadow-indigo-950/50">L</span>
           <span>
@@ -23,9 +24,9 @@
             <span class="block text-xs text-slate-400">Administration</span>
           </span>
         </a>
-        <div class="flex items-center gap-3">
-          <a id="lecturer-dashboard-link" href="/dashboard" class="hidden rounded-xl border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white">Lecturer Dashboard</a>
-          <button id="sign-out-button" type="button" class="hidden rounded-xl border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 transition hover:border-slate-500 hover:text-white">Sign out</button>
+        <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <a id="lecturer-dashboard-link" href="/dashboard" class="hidden min-h-[42px] w-full rounded-xl border border-slate-700 px-3 py-3 text-center text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white sm:w-auto">Lecturer Dashboard</a>
+          <button id="sign-out-button" type="button" class="hidden w-full rounded-xl border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 transition hover:border-slate-500 hover:text-white sm:w-auto">Sign out</button>
         </div>
       </header>
 
@@ -35,10 +36,10 @@
         <p class="mt-2 text-sm leading-6 text-slate-400">Sign in with your Lectra administrator account to manage invites and course sessions.</p>
         <form id="admin-login-form" class="mt-7 space-y-4">
           <label class="block text-sm font-medium text-slate-300" for="login-email">Email
-            <input id="login-email" name="email" type="email" autocomplete="username" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            <input id="login-email" name="email" type="email" autocomplete="username" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
           </label>
           <label class="block text-sm font-medium text-slate-300" for="login-password">Password
-            <input id="login-password" name="password" type="password" autocomplete="current-password" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
           </label>
           <button type="submit" class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Sign in</button>
         </form>
@@ -51,10 +52,10 @@
         <p class="mt-2 text-sm leading-6 text-slate-400">This invitation is for <span id="invite-email" class="font-medium text-slate-200"></span>.</p>
         <form id="invite-signup-form" class="mt-7 space-y-4">
           <label class="block text-sm font-medium text-slate-300" for="invite-name">Your name
-            <input id="invite-name" name="name" type="text" autocomplete="name" required maxlength="100" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            <input id="invite-name" name="name" type="text" autocomplete="name" required maxlength="100" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
           </label>
           <label class="block text-sm font-medium text-slate-300" for="invite-password">Create a password
-            <input id="invite-password" name="password" type="password" autocomplete="new-password" minlength="6" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+            <input id="invite-password" name="password" type="password" autocomplete="new-password" minlength="6" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
           </label>
           <button id="invite-submit-button" type="submit" class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Create admin account</button>
         </form>
@@ -70,11 +71,11 @@
       <section id="admin-dashboard" class="hidden">
         <div class="mb-8">
           <p class="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-indigo-300">Workspace overview</p>
-          <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Admin dashboard</h1>
+          <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">Admin dashboard</h1>
           <p class="mt-2 text-slate-400">Invite trusted teammates and keep track of sessions across your courses.</p>
         </div>
 
-        <div class="mb-7 grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+        <div class="mb-7 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
           <section class="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 sm:p-7">
             <div class="mb-5">
               <span class="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300" aria-hidden="true">+</span>
@@ -83,7 +84,7 @@
             </div>
             <form id="invite-admin-form" class="space-y-4">
               <label class="block text-sm font-medium text-slate-300" for="new-admin-email">New admin’s email
-                <input id="new-admin-email" name="email" type="email" autocomplete="email" required placeholder="teammate@example.com" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+                <input id="new-admin-email" name="email" type="email" autocomplete="email" required placeholder="teammate@example.com" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
               </label>
               <button id="create-invite-button" type="submit" class="w-full rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">Generate invite link</button>
             </form>
@@ -92,8 +93,8 @@
             <div id="invite-link-panel" class="mt-3 hidden rounded-2xl border border-slate-700 bg-slate-950/70 p-4">
               <label for="invite-link" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Single-use invite URL</label>
               <div class="mt-2 flex gap-2">
-                <input id="invite-link" type="text" readonly class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none">
-                <button id="copy-invite-button" type="button" class="shrink-0 rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600">Copy</button>
+                <input id="invite-link" type="text" readonly class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-base text-slate-200 outline-none sm:text-sm">
+                <button id="copy-invite-button" type="button" class="shrink-0 whitespace-nowrap rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-600">Copy</button>
               </div>
             </div>
             <p class="mt-5 border-t border-slate-800 pt-4 text-xs leading-5 text-slate-500">EmailJS is optional. Configure the Service ID, Template ID, and Public Key in <code class="text-slate-300">js/admin.js</code> to email the link automatically.</p>
@@ -109,7 +110,7 @@
               <span id="session-count" class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs font-medium text-slate-300">— sessions</span>
             </div>
             <p id="sessions-message" class="py-8 text-center text-sm text-slate-400" role="status" aria-live="polite">Loading sessions…</p>
-            <div id="sessions-table-wrap" class="hidden overflow-x-auto">
+            <div id="sessions-table-wrap" class="hidden min-w-0 w-full overflow-x-auto">
               <table class="w-full min-w-[850px] text-left text-sm">
                 <thead class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
                   <tr>
@@ -138,7 +139,7 @@
             <span id="lecturer-count" class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs font-medium text-slate-300">Loading…</span>
           </div>
           <p id="lecturers-message" class="py-8 text-center text-sm text-slate-400" role="status" aria-live="polite">Loading lecturer accounts…</p>
-          <div id="lecturers-table-wrap" class="hidden overflow-x-auto">
+          <div id="lecturers-table-wrap" class="hidden min-w-0 w-full overflow-x-auto">
             <table class="w-full min-w-[780px] text-left text-sm">
               <thead class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
@@ -155,18 +156,18 @@
         <p id="dashboard-message" class="min-h-5 text-sm" role="status" aria-live="polite"></p>
       </section>
 
-      <dialog id="session-detail-dialog" aria-labelledby="session-detail-title" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-3xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-black/70">
-        <div class="p-6 sm:p-8">
-          <div class="mb-6 flex items-start justify-between gap-4">
+      <dialog id="session-detail-dialog" aria-labelledby="session-detail-title" class="m-auto max-h-[85vh] w-[95vw] max-w-2xl overflow-y-auto rounded-3xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-black/70">
+        <div class="p-4 sm:p-8">
+          <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p class="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-cyan-300">Attendance details</p>
               <h2 id="session-detail-title" class="text-2xl font-semibold">Session students</h2>
               <p id="session-detail-meta" class="mt-2 text-sm text-slate-400"></p>
             </div>
-            <button id="close-session-detail-button" type="button" class="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white">Close</button>
+            <button id="close-session-detail-button" type="button" class="w-full rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:border-indigo-400 hover:text-white sm:w-auto">Close</button>
           </div>
           <p id="session-detail-message" class="py-8 text-center text-sm text-slate-400" role="status" aria-live="polite">Loading students…</p>
-          <div id="session-detail-table-wrap" class="hidden overflow-x-auto">
+          <div id="session-detail-table-wrap" class="hidden min-w-0 w-full overflow-x-auto">
             <table class="w-full min-w-[600px] text-left text-sm">
               <thead class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
@@ -178,8 +179,8 @@
               <tbody id="session-detail-table-body" class="divide-y divide-slate-800/80"></tbody>
             </table>
           </div>
-          <div class="mt-6 flex justify-end">
-            <button id="download-session-csv-button" type="button" class="rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50">Download CSV</button>
+          <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
+            <button id="download-session-csv-button" type="button" class="w-full whitespace-nowrap rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Download CSV</button>
           </div>
         </div>
       </dialog>

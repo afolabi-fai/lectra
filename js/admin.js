@@ -174,7 +174,7 @@ function sessionStatus(data) {
 
 function appendCell(row, value, className = "") {
   const cell = document.createElement("td");
-  cell.className = `py-4 pr-4 align-middle text-slate-300 ${className}`.trim();
+  cell.className = `px-3 py-3 align-middle text-slate-300 sm:px-4 sm:py-4 ${className}`.trim();
   cell.textContent = value;
   row.append(cell);
   return cell;
@@ -204,8 +204,8 @@ function renderSessions() {
     const statusCell = appendCell(row, "");
     const badge = document.createElement("span");
     badge.className = status === "Active"
-      ? "rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
-      : "rounded-full bg-slate-700/70 px-2.5 py-1 text-xs font-medium text-slate-300";
+      ? "whitespace-nowrap rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
+      : "whitespace-nowrap rounded-full bg-slate-700/70 px-2.5 py-1 text-xs font-medium text-slate-300";
     badge.textContent = status;
     statusCell.append(badge);
     const actionCell = document.createElement("td");
@@ -279,10 +279,10 @@ function renderLecturers(snapshot) {
     const statusCell = appendCell(row, "");
     const badge = document.createElement("span");
     badge.className = status === "active"
-      ? "rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
+      ? "whitespace-nowrap rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
       : status === "pending"
-        ? "rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200"
-        : "rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300";
+        ? "whitespace-nowrap rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200"
+        : "whitespace-nowrap rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300";
     badge.textContent = status[0].toUpperCase() + status.slice(1);
     statusCell.append(badge);
 
@@ -293,8 +293,8 @@ function renderLecturers(snapshot) {
     const statusButton = document.createElement("button");
     statusButton.type = "button";
     statusButton.className = status === "active"
-      ? "rounded-lg border border-amber-800/70 px-3 py-2 text-sm font-semibold text-amber-200 transition hover:bg-amber-950/40"
-      : "rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500";
+      ? "whitespace-nowrap rounded-lg border border-amber-800/70 px-3 py-2 text-sm font-semibold text-amber-200 transition hover:bg-amber-950/40"
+      : "whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500";
     statusButton.textContent = status === "active" ? "Deactivate" : status === "pending" ? "Approve" : "Activate";
     statusButton.addEventListener("click", async () => {
       statusButton.disabled = true;
@@ -311,7 +311,7 @@ function renderLecturers(snapshot) {
     });
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
-    deleteButton.className = "rounded-lg border border-rose-900/70 px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/10";
+    deleteButton.className = "whitespace-nowrap rounded-lg border border-rose-900/70 px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/10";
     deleteButton.textContent = "Delete";
     deleteButton.addEventListener("click", async () => {
       if (!window.confirm(`Delete the lecturer profile for ${data.name || data.email || id}?`)) return;

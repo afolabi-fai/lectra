@@ -1,19 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="overflow-x-hidden">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#111827">
     <title>Lectra | Sign in</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./css/responsive.css">
   </head>
-  <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+  <body class="min-h-screen overflow-x-hidden bg-slate-950 text-slate-100 antialiased">
     <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
       <div class="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-indigo-600/20 blur-3xl"></div>
       <div class="absolute -right-32 top-1/3 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
     </div>
 
-    <main class="relative mx-auto flex min-h-screen max-w-6xl items-center px-5 py-10 sm:px-8">
+    <main class="relative mx-auto flex min-h-screen max-w-6xl items-start px-4 py-8 sm:items-center sm:px-6 sm:py-10">
       <div class="mx-auto grid w-full max-w-5xl gap-10 lg:grid-cols-[1fr_0.9fr] lg:items-center">
         <section class="hidden lg:block">
           <a href="/" class="inline-flex items-center gap-3" aria-label="Lectra home">
@@ -48,10 +49,10 @@
 
           <form id="login-form" class="mt-6 space-y-4">
             <label for="login-email" class="block text-sm font-medium text-slate-300">Email
-              <input id="login-email" name="email" type="email" autocomplete="username" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="login-email" name="email" type="email" autocomplete="username" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
             </label>
             <label for="login-password" class="block text-sm font-medium text-slate-300">Password
-              <input id="login-password" name="password" type="password" autocomplete="current-password" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
             </label>
             <div class="-mt-2 text-right">
               <button id="forgot-password-button" type="button" class="text-sm font-medium text-indigo-300 transition hover:text-indigo-200">Forgot password?</button>
@@ -61,16 +62,16 @@
 
           <form id="signup-form" class="mt-6 hidden space-y-4">
             <label for="signup-name" class="block text-sm font-medium text-slate-300">Full name
-              <input id="signup-name" name="fullName" type="text" autocomplete="name" maxlength="100" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="signup-name" name="fullName" type="text" autocomplete="name" maxlength="100" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
             </label>
             <label for="signup-email" class="block text-sm font-medium text-slate-300">Email
-              <input id="signup-email" name="email" type="email" autocomplete="email" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="signup-email" name="email" type="email" autocomplete="email" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
             </label>
             <label for="signup-password" class="block text-sm font-medium text-slate-300">Password
-              <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="6" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="6" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
             </label>
             <label for="signup-role" class="block text-sm font-medium text-slate-300">I’m signing up as a
-              <select id="signup-role" name="role" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20">
+              <select id="signup-role" name="role" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-base text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 sm:text-sm">
                 <option value="lecturer">Lecturer</option>
                 <option value="courseRep">Course Rep</option>
               </select>
